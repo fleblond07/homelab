@@ -32,6 +32,8 @@
       tags: [flb-dev, app, caddy]
     - role: beer_festival
       tags: [beer-festival, app]
+    - role: slack_bot
+      tags: [slack-bot, app]
     - role: cloudflare_tunnel
       tags: [cloudflare, tunnel]
     - role: tailscale

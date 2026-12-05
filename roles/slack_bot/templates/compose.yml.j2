@@ -1,0 +1,30 @@
+services:
+  slack-bot:
+    image: {{ slack_bot_image | to_json }}
+    container_name: {{ slack_bot_container_name | to_json }}
+    restart: unless-stopped
+    user: {{ (slack_bot_uid ~ ':' ~ slack_bot_uid) | to_json }}
+    environment:
+      DOPPLER_TOKEN: {{ slack_bot_doppler_token | replace('$', '$$') | to_json }}
+      DOPPLER_PROJECT: {{ slack_bot_doppler_project | replace('$', '$$') | to_json }}
+      DOPPLER_CONFIG: {{ slack_bot_doppler_config | replace('$', '$$') | to_json }}
+      DATA_DIR: /data
+    volumes:
+      - {{ (slack_bot_data_dir ~ ':/data') | to_json }}
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    dns: {{ homelab_networks_dns_servers | default(['1.1.1.1', '1.0.0.1']) | to_json }}
+    networks: [origin]
+
+networks:
+  origin:
+    external: true
+    name: homelab-slack-bot

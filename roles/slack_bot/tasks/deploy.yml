@@ -1,0 +1,83 @@
+---
+- name: Validate Slack bot settings
+  ansible.builtin.assert:
+    that:
+      - slack_bot_doppler_token | length > 0
+      - slack_bot_doppler_project | length > 0
+      - slack_bot_doppler_config | length > 0
+    fail_msg: Set slack_bot_doppler_token, slack_bot_doppler_project and slack_bot_doppler_config in Vault.
+  no_log: true
+
+- name: Create Slack bot compose directory
+  ansible.builtin.file:
+    path: "{{ slack_bot_compose_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create Slack bot data directory
+  ansible.builtin.file:
+    path: "{{ slack_bot_data_dir }}"
+    state: directory
+    owner: "{{ slack_bot_uid }}"
+    group: "{{ slack_bot_uid }}"
+    mode: "0700"
+
+- name: Install Slack bot Compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ slack_bot_compose_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Validate Slack bot Compose file
+  ansible.builtin.command:
+    argv: [docker, compose, --project-name, "{{ slack_bot_project_name }}", -f, "{{ slack_bot_compose_dir }}/compose.yml", config, --quiet]
+  changed_when: false
+  when: not ansible_check_mode
+  no_log: true
+
+- name: Pull the image and start the Slack bot
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --project-name
+      - "{{ slack_bot_project_name }}"
+      - -f
+      - "{{ slack_bot_compose_dir }}/compose.yml"
+      - up
+      - -d
+      - --pull
+      - always
+      - --wait
+      - --wait-timeout
+      - "{{ slack_bot_wait_timeout }}"
+  register: slack_bot_up
+  changed_when: >-
+    'Created' in (slack_bot_up.stdout + slack_bot_up.stderr)
+    or 'Recreated' in (slack_bot_up.stdout + slack_bot_up.stderr)
+    or 'Started' in (slack_bot_up.stdout + slack_bot_up.stderr)
+  when: not ansible_check_mode
+
+- name: Install Slack bot update units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - homelab-slack-bot-update.service
+    - homelab-slack-bot-update.timer
+  register: slack_bot_units
+
+- name: Enable the Slack bot update timer
+  ansible.builtin.systemd_service:
+    name: homelab-slack-bot-update.timer
+    enabled: true
+    state: "{{ 'restarted' if slack_bot_units.changed else 'started' }}"
+    daemon_reload: true

@@ -9,9 +9,8 @@ beer_festival_compose_dir: "{{ beer_festival_storage_root }}/compose/beer-festiv
 beer_festival_data_dir: "{{ beer_festival_storage_root }}/data/beer-festival/postgres"
 beer_festival_project_name: homelab-beer-festival
 beer_festival_postgres_image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
-beer_festival_node_image: node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
-beer_festival_backend_image: homelab/beer-festival-backend:latest
-beer_festival_frontend_image: homelab/beer-festival-frontend:latest
+beer_festival_backend_image: ghcr.io/fleblond07/beer-festival-backend:latest
+beer_festival_frontend_image: ghcr.io/fleblond07/beer-festival-frontend:latest
 beer_festival_database_name: beer_festival
 beer_festival_database_user: beer_festival
 beer_festival_database_password: ""
@@ -23,3 +22,11 @@ beer_festival_allowed_origins:
   - https://festival-biere.fr
   - https://www.festival-biere.fr
 beer_festival_wait_timeout: 300
+beer_festival_update_calendar: "*-*-* 04:00:00"
+beer_festival_scraper_enabled: false
+beer_festival_scraper_token: ""
+beer_festival_claude_oauth_token: ""
+beer_festival_scraper_image: ghcr.io/fleblond07/beer-festival-scraper:latest
+beer_festival_scraper_model: sonnet
+beer_festival_scraper_calendar: "*-*-1/2 04:30:00"
+beer_festival_scraper_timeout: 2h

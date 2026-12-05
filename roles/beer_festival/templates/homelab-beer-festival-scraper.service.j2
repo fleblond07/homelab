@@ -1,0 +1,11 @@
+[Unit]
+Description=Beer Festival scraper: suggest new festival dates for review
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker compose --project-name {{ beer_festival_project_name }} -f {{ beer_festival_compose_dir }}/compose.yml --profile scraper run --rm --no-deps scraper
+TimeoutStartSec={{ beer_festival_scraper_timeout }}
+Nice=10

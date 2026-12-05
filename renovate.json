@@ -18,7 +18,7 @@
   ],
   "packageRules": [
     {
-      "matchPackageNames": ["/^homelab//"],
+      "matchPackageNames": ["/^homelab//", "/^ghcr\\.io/fleblond07//"],
       "enabled": false
     },
     {

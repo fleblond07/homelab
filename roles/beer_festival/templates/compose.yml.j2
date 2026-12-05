@@ -24,13 +24,14 @@ services:
     image: {{ beer_festival_backend_image | to_json }}
     container_name: homelab-beer-festival-backend
     restart: unless-stopped
-    build:
-      context: {{ (beer_festival_source_dir ~ '/backend') | to_json }}
     environment:
       PORT: "1337"
       ALLOWED_ORIGINS: {{ beer_festival_allowed_origins | join(',') | to_json }}
       DATABASE_URL: {{ ('postgres://' ~ beer_festival_database_user ~ ':' ~ (beer_festival_database_password | urlencode | replace('/', '%2F')) ~ '@postgres:5432/' ~ beer_festival_database_name ~ '?sslmode=disable') | replace('$', '$$') | to_json }}
       JWT_SECRET: {{ beer_festival_jwt_secret | replace('$', '$$') | to_json }}
+{% if beer_festival_scraper_enabled | bool %}
+      SCRAPER_TOKEN: {{ beer_festival_scraper_token | replace('$', '$$') | to_json }}
+{% endif %}
     depends_on:
       postgres:
         condition: service_healthy
@@ -43,17 +44,12 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     dns: {{ homelab_networks_dns_servers | default(['1.1.1.1', '1.0.0.1']) | to_json }}
-    networks: [database, origin]
+    networks: {{ (['database', 'origin'] + (['scraper'] if beer_festival_scraper_enabled | bool else [])) | to_json }}
 
   frontend:
     image: {{ beer_festival_frontend_image | to_json }}
     container_name: homelab-beer-festival-frontend
     restart: unless-stopped
-    build:
-      context: {{ (beer_festival_source_dir ~ '/frontend') | to_json }}
-      dockerfile: {{ (beer_festival_compose_dir ~ '/frontend.Dockerfile') | to_json }}
-      args:
-        VITE_API_URL: {{ beer_festival_api_url | to_json }}
     depends_on:
       backend:
         condition: service_healthy
@@ -67,9 +63,29 @@ services:
     cap_drop: [ALL]
     networks: [origin]
 
+{% if beer_festival_scraper_enabled | bool %}
+  scraper:
+    image: {{ beer_festival_scraper_image | to_json }}
+    profiles: [scraper]
+    user: "10001:10001"
+    command: ["-api", "http://backend:1337", "-model", {{ beer_festival_scraper_model | to_json }}, "-submit"]
+    environment:
+      SCRAPER_TOKEN: {{ beer_festival_scraper_token | replace('$', '$$') | to_json }}
+      CLAUDE_CODE_OAUTH_TOKEN: {{ beer_festival_claude_oauth_token | replace('$', '$$') | to_json }}
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ["/tmp", "/home/scraper:uid=10001,gid=10001,mode=0700"]
+    dns: {{ homelab_networks_dns_servers | default(['1.1.1.1', '1.0.0.1']) | to_json }}
+    networks: [scraper]
+
+{% endif %}
 networks:
   database:
     internal: true
+{% if beer_festival_scraper_enabled | bool %}
+  scraper: {}
+{% endif %}
   origin:
     external: true
     name: homelab-beer-festival

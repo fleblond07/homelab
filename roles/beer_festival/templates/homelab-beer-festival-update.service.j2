@@ -1,0 +1,12 @@
+[Unit]
+Description=Beer Festival: pull the latest images and restart what changed
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker compose --project-name {{ beer_festival_project_name }} -f {{ beer_festival_compose_dir }}/compose.yml{{ ' --profile scraper' if beer_festival_scraper_enabled | bool else '' }} pull --quiet
+ExecStart=/usr/bin/docker compose --project-name {{ beer_festival_project_name }} -f {{ beer_festival_compose_dir }}/compose.yml up -d --wait --wait-timeout {{ beer_festival_wait_timeout }}
+ExecStartPost=/usr/bin/docker image prune --force
+TimeoutStartSec=15m

@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Slack bot image update
+
+[Timer]
+OnCalendar={{ slack_bot_update_calendar }}
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
