@@ -13,7 +13,7 @@ class ComposeAppUpdates(unittest.TestCase):
     def setUp(self):
         self.env = Environment(loader=FileSystemLoader(ROLE / "templates"), undefined=StrictUndefined)
         defaults = yaml.safe_load((ROLE / "defaults/main.yml").read_text())
-        self.context = {key: value for key, value in defaults.items() if key.startswith("docker_compose_app_")}
+        self.context = {key: value for key, value in defaults.items() if key.startswith(("docker_compose_app_", "docker_client_"))}
         self.context.update(
             docker_compose_app_project="homelab-beer-festival",
             docker_compose_app_file="/srv/homelab/compose/beer-festival/compose.yml",
@@ -25,6 +25,7 @@ class ComposeAppUpdates(unittest.TestCase):
     def test_service_pulls_every_profile_then_restarts_the_default_services(self):
         service = self.render("homelab-compose-update@.service")
         self.assertIn("EnvironmentFile=/etc/homelab/compose-apps/%i.env", service)
+        self.assertIn("Environment=DOCKER_CONFIG=/root/.docker", service)
         self.assertIn("ExecStart=/usr/bin/docker compose --profile * pull --quiet\n", service)
         self.assertIn("ExecStart=/usr/bin/docker compose up -d --wait --wait-timeout ${WAIT_TIMEOUT}\n", service)
         self.assertIn("ExecStartPost=/usr/bin/docker image prune --force", service)

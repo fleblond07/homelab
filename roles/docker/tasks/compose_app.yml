@@ -9,6 +9,8 @@
 - name: Pull images of {{ docker_compose_app_name }}
   ansible.builtin.command:
     argv: [docker, compose, --project-name, "{{ docker_compose_app_project }}", -f, "{{ docker_compose_app_file }}", --profile, "*", pull, --quiet]
+  environment:
+    DOCKER_CONFIG: "{{ docker_client_config_dir }}"
   changed_when: false
   when: not ansible_check_mode
 
