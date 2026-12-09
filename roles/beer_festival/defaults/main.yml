@@ -22,7 +22,6 @@ beer_festival_allowed_origins:
   - https://festival-biere.fr
   - https://www.festival-biere.fr
 beer_festival_wait_timeout: 300
-beer_festival_update_calendar: "*-*-* 04:00:00"
 beer_festival_scraper_enabled: false
 beer_festival_scraper_token: ""
 beer_festival_claude_oauth_token: ""

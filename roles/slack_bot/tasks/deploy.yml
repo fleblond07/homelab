@@ -33,51 +33,12 @@
     mode: "0600"
   no_log: true
 
-- name: Validate Slack bot Compose file
-  ansible.builtin.command:
-    argv: [docker, compose, --project-name, "{{ slack_bot_project_name }}", -f, "{{ slack_bot_compose_dir }}/compose.yml", config, --quiet]
-  changed_when: false
-  when: not ansible_check_mode
-  no_log: true
-
-- name: Pull the image and start the Slack bot
-  ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - --project-name
-      - "{{ slack_bot_project_name }}"
-      - -f
-      - "{{ slack_bot_compose_dir }}/compose.yml"
-      - up
-      - -d
-      - --pull
-      - always
-      - --wait
-      - --wait-timeout
-      - "{{ slack_bot_wait_timeout }}"
-  register: slack_bot_up
-  changed_when: >-
-    'Created' in (slack_bot_up.stdout + slack_bot_up.stderr)
-    or 'Recreated' in (slack_bot_up.stdout + slack_bot_up.stderr)
-    or 'Started' in (slack_bot_up.stdout + slack_bot_up.stderr)
-  when: not ansible_check_mode
-
-- name: Install Slack bot update units
-  ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: "/etc/systemd/system/{{ item }}"
-    owner: root
-    group: root
-    mode: "0644"
-  loop:
-    - homelab-slack-bot-update.service
-    - homelab-slack-bot-update.timer
-  register: slack_bot_units
-
-- name: Enable the Slack bot update timer
-  ansible.builtin.systemd_service:
-    name: homelab-slack-bot-update.timer
-    enabled: true
-    state: "{{ 'restarted' if slack_bot_units.changed else 'started' }}"
-    daemon_reload: true
+- name: Pull, start and schedule daily updates of the Slack bot
+  ansible.builtin.include_role:
+    name: docker
+    tasks_from: compose_app
+  vars:
+    docker_compose_app_name: slack-bot
+    docker_compose_app_project: "{{ slack_bot_project_name }}"
+    docker_compose_app_file: "{{ slack_bot_compose_dir }}/compose.yml"
+    docker_compose_app_wait_timeout: "{{ slack_bot_wait_timeout }}"

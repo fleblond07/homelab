@@ -44,15 +44,6 @@ class SlackBotTemplates(unittest.TestCase):
         self.assertEqual(bot["networks"], ["origin"])
         self.assertEqual(compose["networks"]["origin"], {"external": True, "name": "homelab-slack-bot"})
 
-    def test_update_timer_pulls_and_restarts_daily(self):
-        service = self.render("homelab-slack-bot-update.service")
-        timer = self.render("homelab-slack-bot-update.timer")
-        self.assertIn("--project-name homelab-slack-bot -f /srv/homelab/compose/slack-bot/compose.yml pull --quiet", service)
-        self.assertIn("up -d --wait --wait-timeout 120", service)
-        self.assertNotIn("DOPPLER", service)
-        self.assertIn("OnCalendar=*-*-* 04:00:00", timer)
-        self.assertIn("Persistent=true", timer)
-
 
 if __name__ == "__main__":
     unittest.main()

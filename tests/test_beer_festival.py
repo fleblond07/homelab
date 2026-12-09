@@ -37,17 +37,6 @@ class BeerFestivalTemplates(unittest.TestCase):
             self.assertNotIn("build", service)
             self.assertEqual(service["image"], f"ghcr.io/fleblond07/beer-festival-{name}:latest")
 
-    def test_update_timer_pulls_and_restarts_daily(self):
-        service = self.render("homelab-beer-festival-update.service")
-        timer = self.render("homelab-beer-festival-update.timer")
-        self.assertIn("compose.yml pull --quiet", service)
-        self.assertIn("up -d --wait --wait-timeout 300", service)
-        self.assertIn("ExecStartPost=/usr/bin/docker image prune --force", service)
-        self.assertNotIn("TOKEN", service)
-        self.assertIn("OnCalendar=*-*-* 04:00:00", timer)
-        self.context["beer_festival_scraper_enabled"] = True
-        self.assertIn("--profile scraper pull --quiet", self.render("homelab-beer-festival-update.service"))
-
     def test_scraper_is_absent_by_default(self):
         compose = yaml.safe_load(self.render("compose.yml"))
         self.assertNotIn("scraper", compose["services"])

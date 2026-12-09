@@ -1,0 +1,13 @@
+[Unit]
+Description=Pull the latest images of %i and restart what changed
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile={{ docker_compose_app_env_dir }}/%i.env
+ExecStart=/usr/bin/docker compose --profile * pull --quiet
+ExecStart=/usr/bin/docker compose up -d --wait --wait-timeout ${WAIT_TIMEOUT}
+ExecStartPost=/usr/bin/docker image prune --force
+TimeoutStartSec=15m

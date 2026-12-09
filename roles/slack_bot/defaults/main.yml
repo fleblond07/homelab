@@ -11,4 +11,3 @@ slack_bot_doppler_token: ""
 slack_bot_doppler_project: ""
 slack_bot_doppler_config: prd
 slack_bot_wait_timeout: 120
-slack_bot_update_calendar: "*-*-* 04:00:00"

@@ -58,83 +58,36 @@
   register: beer_festival_compose
   no_log: true
 
-- name: Validate Beer Festival Compose file
-  ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - --project-name
-      - "{{ beer_festival_project_name }}"
-      - -f
-      - "{{ beer_festival_compose_dir }}/compose.yml"
-      - config
-      - --quiet
-  changed_when: false
-  when: not ansible_check_mode
-  no_log: true
+- name: Pull, start and schedule daily updates of Beer Festival
+  ansible.builtin.include_role:
+    name: docker
+    tasks_from: compose_app
+  vars:
+    docker_compose_app_name: beer-festival
+    docker_compose_app_project: "{{ beer_festival_project_name }}"
+    docker_compose_app_file: "{{ beer_festival_compose_dir }}/compose.yml"
+    docker_compose_app_wait_timeout: "{{ beer_festival_wait_timeout }}"
 
-- name: Pull images and start Beer Festival
-  ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - --project-name
-      - "{{ beer_festival_project_name }}"
-      - -f
-      - "{{ beer_festival_compose_dir }}/compose.yml"
-      - up
-      - -d
-      - --pull
-      - always
-      - --wait
-      - --wait-timeout
-      - "{{ beer_festival_wait_timeout }}"
-  register: beer_festival_up
-  changed_when: >-
-    'Created' in (beer_festival_up.stdout + beer_festival_up.stderr)
-    or 'Recreated' in (beer_festival_up.stdout + beer_festival_up.stderr)
-    or 'Started' in (beer_festival_up.stdout + beer_festival_up.stderr)
-  when: not ansible_check_mode
-
-- name: Pull the Beer Festival scraper image
-  ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - --project-name
-      - "{{ beer_festival_project_name }}"
-      - -f
-      - "{{ beer_festival_compose_dir }}/compose.yml"
-      - --profile
-      - scraper
-      - pull
-      - --quiet
-      - scraper
-  changed_when: false
-  when: beer_festival_scraper_enabled | bool and not ansible_check_mode
-
-- name: Install Beer Festival systemd units
+- name: Install Beer Festival scraper systemd units
   ansible.builtin.template:
     src: "{{ item }}.j2"
     dest: "/etc/systemd/system/{{ item }}"
     owner: root
     group: root
     mode: "0644"
-  loop: >-
-    {{ ['homelab-beer-festival-update.service', 'homelab-beer-festival-update.timer']
-       + (['homelab-beer-festival-scraper.service', 'homelab-beer-festival-scraper.timer']
-          if beer_festival_scraper_enabled | bool else []) }}
-  register: beer_festival_units
+  loop:
+    - homelab-beer-festival-scraper.service
+    - homelab-beer-festival-scraper.timer
+  register: beer_festival_scraper_units
+  when: beer_festival_scraper_enabled | bool
 
-- name: Enable Beer Festival timers
+- name: Enable the Beer Festival scraper timer
   ansible.builtin.systemd_service:
-    name: "{{ item }}"
+    name: homelab-beer-festival-scraper.timer
     enabled: true
-    state: "{{ 'restarted' if beer_festival_units.changed else 'started' }}"
+    state: "{{ 'restarted' if beer_festival_scraper_units.changed else 'started' }}"
     daemon_reload: true
-  loop: >-
-    {{ ['homelab-beer-festival-update.timer']
-       + (['homelab-beer-festival-scraper.timer'] if beer_festival_scraper_enabled | bool else []) }}
+  when: beer_festival_scraper_enabled | bool
 
 - name: Find an installed Beer Festival scraper timer
   ansible.builtin.stat:

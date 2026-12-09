@@ -1,8 +1,8 @@
 [Unit]
-Description=Daily Slack bot image update
+Description=Daily image update of %i
 
 [Timer]
-OnCalendar={{ slack_bot_update_calendar }}
+OnCalendar={{ docker_compose_app_update_calendar }}
 RandomizedDelaySec=10m
 Persistent=true
 
