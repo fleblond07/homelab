@@ -1,0 +1,71 @@
+---
+- name: Validate Compose file of {{ docker_compose_app_name }}
+  ansible.builtin.command:
+    argv: [docker, compose, --project-name, "{{ docker_compose_app_project }}", -f, "{{ docker_compose_app_file }}", config, --quiet]
+  changed_when: false
+  when: not ansible_check_mode
+  no_log: true
+
+- name: Pull images of {{ docker_compose_app_name }}
+  ansible.builtin.command:
+    argv: [docker, compose, --project-name, "{{ docker_compose_app_project }}", -f, "{{ docker_compose_app_file }}", --profile, "*", pull, --quiet]
+  environment:
+    DOCKER_CONFIG: "{{ docker_client_config_dir }}"
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Start and wait for healthy services of {{ docker_compose_app_name }}
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --project-name
+      - "{{ docker_compose_app_project }}"
+      - -f
+      - "{{ docker_compose_app_file }}"
+      - up
+      - -d
+      - --wait
+      - --wait-timeout
+      - "{{ docker_compose_app_wait_timeout }}"
+  register: docker_compose_app_up
+  changed_when: >-
+    'Created' in (docker_compose_app_up.stdout + docker_compose_app_up.stderr)
+    or 'Recreated' in (docker_compose_app_up.stdout + docker_compose_app_up.stderr)
+    or 'Started' in (docker_compose_app_up.stdout + docker_compose_app_up.stderr)
+  when: not ansible_check_mode
+
+- name: Create the Compose app settings directory
+  ansible.builtin.file:
+    path: "{{ docker_compose_app_env_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Describe the Compose project for the update timer of {{ docker_compose_app_name }}
+  ansible.builtin.template:
+    src: compose-app.env.j2
+    dest: "{{ docker_compose_app_env_dir }}/{{ docker_compose_app_name }}.env"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the Compose update units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - homelab-compose-update@.service
+    - homelab-compose-update@.timer
+  register: docker_compose_app_units
+
+- name: Enable the daily update of {{ docker_compose_app_name }}
+  ansible.builtin.systemd_service:
+    name: "homelab-compose-update@{{ docker_compose_app_name }}.timer"
+    enabled: true
+    state: "{{ 'restarted' if docker_compose_app_units.changed else 'started' }}"
+    daemon_reload: true

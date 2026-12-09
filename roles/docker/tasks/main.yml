@@ -91,3 +91,13 @@
 
 - name: Apply Docker configuration before building application images
   ansible.builtin.meta: flush_handlers
+
+- name: Log in to the GitHub Container Registry for private images
+  ansible.builtin.command:
+    argv: [docker, login, ghcr.io, --username, "{{ docker_ghcr_username }}", --password-stdin]
+    stdin: "{{ docker_ghcr_token }}"
+  environment:
+    DOCKER_CONFIG: "{{ docker_client_config_dir }}"
+  changed_when: false
+  when: docker_ghcr_token | length > 0 and not ansible_check_mode
+  no_log: true

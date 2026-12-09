@@ -1,0 +1,7 @@
+---
+- name: Deploy the Slack bot
+  hosts: homelab
+  become: true
+  roles:
+    - role: slack_bot
+      tags: [slack-bot, app]

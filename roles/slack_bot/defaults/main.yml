@@ -1,0 +1,13 @@
+---
+slack_bot_enabled: false
+slack_bot_image: ghcr.io/fleblond07/slack-bot-daily-summary:latest
+slack_bot_project_name: homelab-slack-bot
+slack_bot_container_name: homelab-slack-bot
+slack_bot_storage_root: /srv/homelab
+slack_bot_compose_dir: "{{ slack_bot_storage_root }}/compose/slack-bot"
+slack_bot_data_dir: "{{ slack_bot_storage_root }}/data/slack-bot"
+slack_bot_uid: "10001"
+slack_bot_doppler_token: ""
+slack_bot_doppler_project: ""
+slack_bot_doppler_config: prd
+slack_bot_wait_timeout: 120
