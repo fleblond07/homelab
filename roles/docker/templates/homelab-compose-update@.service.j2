@@ -1,0 +1,12 @@
+[Unit]
+Description=Pull the latest images of %i and restart what changed
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=DOCKER_CONFIG={{ docker_client_config_dir }}
+EnvironmentFile={{ docker_compose_app_env_dir }}/%i.env
+ExecStart=/usr/bin/flock /run/lock/homelab-compose-%i.lock /usr/local/sbin/homelab-compose-update
+TimeoutStartSec=15m

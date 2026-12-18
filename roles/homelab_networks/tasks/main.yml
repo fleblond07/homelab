@@ -9,6 +9,7 @@
   ansible.builtin.include_tasks: network.yml
   loop: >-
     {{ ['homelab-flb-dev', 'homelab-beer-festival']
+       + (['homelab-slack-bot'] if slack_bot_enabled | default(false) | bool else [])
        + (wordpress_sites | default([]) | map(attribute='name') | map('regex_replace', '^', 'homelab-wordpress-') | list) }}
   loop_control:
     loop_var: homelab_networks_name

@@ -1,0 +1,4 @@
+---
+- name: Deploy the Slack bot when enabled
+  ansible.builtin.include_tasks: deploy.yml
+  when: slack_bot_enabled | bool

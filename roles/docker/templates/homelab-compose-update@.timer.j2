@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily image update of %i
+
+[Timer]
+OnCalendar={{ docker_compose_app_update_calendar }}
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

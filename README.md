@@ -114,7 +114,7 @@ Open `https://homelab.<tailnet-host>.ts.net`
 
 The Beer Festival role deploys the Go API, Vue frontend and a persistent
 PostgreSQL database. It is included in bootstrap and enabled through inventory
-after supplying its secrets.
+after supplying its secrets. See [application image updates](docs/ghcr.md) for deployment, monitoring and rollback.
 
 
 

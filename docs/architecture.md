@@ -12,6 +12,7 @@
 - Wordpress <1-5> - Public
 - Homepage - Public
 - Beer Festival - Public
+- Slack bot (Daily Learner) - Public, Slack request URLs only
 - Vaultwarden - Private/VPN-Protected
 - NextCloud - Private/VPN-Protected
 - Media Stack - Private
