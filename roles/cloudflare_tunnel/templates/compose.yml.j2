@@ -26,7 +26,9 @@ services:
       - tunnel-origin
       - homelab-flb-dev
       - homelab-beer-festival
+{% if slack_bot_enabled | default(false) | bool %}
       - homelab-slack-bot
+{% endif %}
 {% for site in wordpress_sites | default([]) %}
       - {{ ('homelab-wordpress-' ~ site.name) | to_json }}
 {% endfor %}
@@ -39,8 +41,10 @@ networks:
     external: true
   homelab-beer-festival:
     external: true
+{% if slack_bot_enabled | default(false) | bool %}
   homelab-slack-bot:
     external: true
+{% endif %}
 {% for site in wordpress_sites | default([]) %}
   {{ ('homelab-wordpress-' ~ site.name) | to_json }}:
     external: true

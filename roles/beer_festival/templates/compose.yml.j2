@@ -21,7 +21,7 @@ services:
     networks: [database]
 
   backend:
-    image: {{ beer_festival_backend_image | to_json }}
+    image: {{ (beer_festival_backend_image ~ ':${APP_TAG:?Missing release tag}') | to_json }}
     container_name: homelab-beer-festival-backend
     restart: unless-stopped
     environment:
@@ -47,7 +47,7 @@ services:
     networks: {{ (['database', 'origin'] + (['scraper'] if beer_festival_scraper_enabled | bool else [])) | to_json }}
 
   frontend:
-    image: {{ beer_festival_frontend_image | to_json }}
+    image: {{ (beer_festival_frontend_image ~ ':${APP_TAG:?Missing release tag}') | to_json }}
     container_name: homelab-beer-festival-frontend
     restart: unless-stopped
     depends_on:
@@ -65,7 +65,7 @@ services:
 
 {% if beer_festival_scraper_enabled | bool %}
   scraper:
-    image: {{ beer_festival_scraper_image | to_json }}
+    image: {{ (beer_festival_scraper_image ~ ':${APP_TAG:?Missing release tag}') | to_json }}
     profiles: [scraper]
     user: "10001:10001"
     command: ["-api", "http://backend:1337", "-model", {{ beer_festival_scraper_model | to_json }}, "-submit"]

@@ -35,7 +35,7 @@ class BeerFestivalTemplates(unittest.TestCase):
         for name in ("backend", "frontend"):
             service = compose["services"][name]
             self.assertNotIn("build", service)
-            self.assertEqual(service["image"], f"ghcr.io/fleblond07/beer-festival-{name}:latest")
+            self.assertEqual(service["image"], f"ghcr.io/fleblond07/beer-festival-{name}:" + "${APP_TAG:?Missing release tag}")
 
     def test_scraper_is_absent_by_default(self):
         compose = yaml.safe_load(self.render("compose.yml"))
@@ -50,7 +50,7 @@ class BeerFestivalTemplates(unittest.TestCase):
         scraper = compose["services"]["scraper"]
         backend = compose["services"]["backend"]
         self.assertEqual(scraper["profiles"], ["scraper"])
-        self.assertEqual(scraper["image"], "ghcr.io/fleblond07/beer-festival-scraper:latest")
+        self.assertEqual(scraper["image"], "ghcr.io/fleblond07/beer-festival-scraper:${APP_TAG:?Missing release tag}")
         self.assertNotIn("build", scraper)
         self.assertEqual(scraper["command"], ["-api", "http://backend:1337", "-model", "sonnet", "-submit"])
         self.assertEqual(scraper["environment"]["SCRAPER_TOKEN"], "s$$" * 20)
@@ -72,6 +72,8 @@ class BeerFestivalTemplates(unittest.TestCase):
         service = self.render("homelab-beer-festival-scraper.service")
         timer = self.render("homelab-beer-festival-scraper.timer")
         self.assertIn("--profile scraper run --rm --no-deps scraper", service)
+        self.assertIn("--env-file /srv/homelab/compose/beer-festival/release.env", service)
+        self.assertIn("flock /run/lock/homelab-compose-beer-festival.lock", service)
         self.assertIn("TimeoutStartSec=2h", service)
         self.assertNotIn("TOKEN", service)
         self.assertIn("OnCalendar=*-*-1/2 04:30:00", timer)

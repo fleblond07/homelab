@@ -89,7 +89,7 @@
     state: started
     daemon_reload: true
 
-- name: Apply Docker configuration before building application images
+- name: Apply Docker configuration before deploying applications
   ansible.builtin.meta: flush_handlers
 
 - name: Log in to the GitHub Container Registry for private images

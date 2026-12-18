@@ -1,0 +1,56 @@
+#!/bin/bash
+# Called by the per-project systemd service for both Ansible and timer runs.
+set -euo pipefail
+
+start() {
+    docker compose "$@" up -d --pull never --wait --wait-timeout "$WAIT_TIMEOUT"
+}
+
+if [[ -z ${RELEASE_IMAGE:-} ]]; then
+    docker compose config --quiet
+    docker compose pull --quiet
+    start
+    exit 0
+fi
+
+revision_of() {
+    docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$1"
+}
+
+revision=${PINNED_REVISION:-}
+if [[ -z $revision ]]; then
+    docker pull --quiet "$RELEASE_IMAGE:latest"
+    revision=$(revision_of "$RELEASE_IMAGE:latest")
+fi
+if [[ ! $revision =~ ^[0-9a-f]{40}$ ]]; then
+    echo "Missing or invalid release revision" >&2
+    exit 1
+fi
+
+export APP_TAG="sha-$revision"
+docker compose config --quiet
+docker compose --profile '*' pull --quiet
+images=$(docker compose --profile '*' config --images)
+while IFS= read -r image; do
+    # Images pinned by digest have their own release cycle.
+    [[ $image == *@sha256:* ]] && continue
+    if [[ $image != *:"$APP_TAG" || $(revision_of "$image") != "$revision" ]]; then
+        echo "Unexpected release for $image" >&2
+        exit 1
+    fi
+done <<< "$images"
+
+# Scheduled jobs only read the last healthy release, never a pending update.
+release_file="$(dirname "$COMPOSE_FILE")/release.env"
+pending=$(mktemp "$release_file.XXXXXX")
+trap 'rm -f "$pending"' EXIT
+printf 'APP_TAG=%s\n' "$APP_TAG" > "$pending"
+if ! start; then
+    if [[ -f $release_file ]]; then
+        echo "Update failed, restoring previous application images" >&2
+        unset APP_TAG
+        start --env-file "$release_file"
+    fi
+    exit 1
+fi
+mv -f "$pending" "$release_file"

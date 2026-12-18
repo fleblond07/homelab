@@ -8,7 +8,5 @@ Requires=docker.service
 Type=oneshot
 Environment=DOCKER_CONFIG={{ docker_client_config_dir }}
 EnvironmentFile={{ docker_compose_app_env_dir }}/%i.env
-ExecStart=/usr/bin/docker compose --profile * pull --quiet
-ExecStart=/usr/bin/docker compose up -d --wait --wait-timeout ${WAIT_TIMEOUT}
-ExecStartPost=/usr/bin/docker image prune --force
+ExecStart=/usr/bin/flock /run/lock/homelab-compose-%i.lock /usr/local/sbin/homelab-compose-update
 TimeoutStartSec=15m

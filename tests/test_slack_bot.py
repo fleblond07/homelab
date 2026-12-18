@@ -25,6 +25,15 @@ class SlackBotTemplates(unittest.TestCase):
     def render(self, name):
         return self.env.get_template(name + ".j2").render(self.context)
 
+    def test_tunnel_only_connects_when_enabled(self):
+        role = ROOT / "roles/cloudflare_tunnel"
+        defaults = yaml.safe_load((role / "defaults/main.yml").read_text())
+        template = self.env.from_string((role / "templates/compose.yml.j2").read_text())
+        for enabled in (False, True):
+            config = yaml.safe_load(template.render(defaults, slack_bot_enabled=enabled))
+            self.assertEqual("homelab-slack-bot" in config["networks"], enabled)
+            self.assertEqual("homelab-slack-bot" in config["services"]["cloudflared"]["networks"], enabled)
+
     def test_compose_runs_published_image_hardened_with_persistent_data(self):
         compose = yaml.safe_load(self.render("compose.yml"))
         bot = compose["services"]["slack-bot"]

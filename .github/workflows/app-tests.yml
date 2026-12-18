@@ -7,6 +7,8 @@ on:
       - roles/beer_festival/**
       - roles/slack_bot/**
       - roles/docker/**
+      - roles/cloudflare_tunnel/**
+      - roles/homelab_networks/**
       - tests/test_beer_festival.py
       - tests/test_slack_bot.py
       - tests/test_compose_app.py
@@ -17,6 +19,8 @@ on:
       - roles/beer_festival/**
       - roles/slack_bot/**
       - roles/docker/**
+      - roles/cloudflare_tunnel/**
+      - roles/homelab_networks/**
       - tests/test_beer_festival.py
       - tests/test_slack_bot.py
       - tests/test_compose_app.py
