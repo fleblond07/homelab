@@ -8,7 +8,7 @@ beer_festival_source_dir: "{{ beer_festival_storage_root }}/apps/beer-festival"
 beer_festival_compose_dir: "{{ beer_festival_storage_root }}/compose/beer-festival"
 beer_festival_data_dir: "{{ beer_festival_storage_root }}/data/beer-festival/postgres"
 beer_festival_project_name: homelab-beer-festival
-beer_festival_postgres_image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+beer_festival_postgres_image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
 # Empty follows the latest promoted backend revision. Pin a full SHA to roll back.
 beer_festival_revision: ""
 beer_festival_backend_image: ghcr.io/fleblond07/beer-festival-backend
