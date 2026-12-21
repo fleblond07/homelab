@@ -1,3 +1,5 @@
+# Ubuntu allows the syslog group to write to /var/log.
+su root syslog
 {{ logging_logrotate_frequency }}
 rotate {{ logging_logrotate_rotate }}
 create

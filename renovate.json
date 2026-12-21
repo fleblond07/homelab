@@ -25,7 +25,6 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": [
         "wordpress",
-        "caddy",
         "cloudflare/cloudflared",
         "node"
       ],

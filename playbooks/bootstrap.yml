@@ -29,7 +29,7 @@
     - role: wordpress_backup
       tags: [backups, wordpress-backup]
     - role: flb_dev
-      tags: [flb-dev, app, caddy]
+      tags: [flb-dev, app]
     - role: beer_festival
       tags: [beer-festival, app]
     - role: beer_festival_backup

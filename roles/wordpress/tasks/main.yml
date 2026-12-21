@@ -158,23 +158,3 @@
     'Recreated' in (wordpress_compose_up.stdout + wordpress_compose_up.stderr) or
     'Started' in (wordpress_compose_up.stdout + wordpress_compose_up.stderr) or
     'Pulling' in (wordpress_compose_up.stdout + wordpress_compose_up.stderr)
-
-- name: Register WordPress sites for Caddy  # noqa: var-naming[no-role-prefix]
-  ansible.builtin.set_fact:
-    caddy_public_services: >-
-      {{
-        caddy_public_services | default([]) + [
-          {
-            'name': 'wordpress-' ~ item.name,
-            'hosts': item.hosts | default([item.host]),
-            'upstreams': [item.container_name | default('homelab-wordpress-' ~ item.name) ~ ':80'],
-            'security_profile': 'wordpress',
-            'request_body_max_size': item.request_body_max_size | default(wordpress_php_post_max_size),
-            'verify_certificate': item.verify_certificate | default(true),
-            'verify_http_redirect': item.verify_http_redirect | default(true)
-          }
-        ]
-      }}
-  loop: "{{ wordpress_sites }}"
-  when: item.caddy_enabled | default(true)
-  tags: [caddy]

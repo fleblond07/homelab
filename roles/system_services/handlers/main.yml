@@ -1,0 +1,4 @@
+---
+- name: Regenerate network readiness checks
+  ansible.builtin.systemd_service:
+    daemon_reload: true

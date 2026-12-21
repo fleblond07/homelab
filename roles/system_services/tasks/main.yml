@@ -9,3 +9,19 @@
   failed_when: >-
     system_services_unused_services_result is failed and
     "Could not find the requested service" not in (system_services_unused_services_result.msg | default(""))
+
+- name: Allow boot without a cable on the optional Ethernet port
+  ansible.builtin.copy:
+    dest: /etc/netplan/90-homelab.yaml
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      network:
+        version: 2
+        ethernets:
+          {{ system_services_optional_ethernet }}:
+            optional: true
+  when: system_services_optional_ethernet is defined
+  notify: Regenerate network readiness checks
+  tags: [network-readiness]

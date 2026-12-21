@@ -4,4 +4,4 @@
   become: true
   roles:
     - role: flb_dev
-      tags: [flb-dev, app, caddy]
+      tags: [flb-dev, app]
