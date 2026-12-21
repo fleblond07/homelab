@@ -41,3 +41,11 @@ docker_daemon_config:
 
 docker_systemd_override_dir: /etc/systemd/system/docker.service.d
 docker_systemd_override_path: "{{ docker_systemd_override_dir }}/10-local-unix-socket.conf"
+
+docker_ghcr_username: fleblond07
+docker_ghcr_token: ""
+docker_client_config_dir: /root/.docker
+
+docker_compose_app_env_dir: /etc/homelab/compose-apps
+docker_compose_app_update_calendar: "*-*-* 04:00:00"
+docker_compose_app_wait_timeout: 300

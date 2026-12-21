@@ -1,0 +1,44 @@
+---
+- name: Validate Slack bot settings
+  ansible.builtin.assert:
+    that:
+      - slack_bot_doppler_token | length > 0
+      - slack_bot_doppler_project | length > 0
+      - slack_bot_doppler_config | length > 0
+    fail_msg: Set slack_bot_doppler_token, slack_bot_doppler_project and slack_bot_doppler_config in Vault.
+  no_log: true
+
+- name: Create Slack bot compose directory
+  ansible.builtin.file:
+    path: "{{ slack_bot_compose_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create Slack bot data directory
+  ansible.builtin.file:
+    path: "{{ slack_bot_data_dir }}"
+    state: directory
+    owner: "{{ slack_bot_uid }}"
+    group: "{{ slack_bot_uid }}"
+    mode: "0700"
+
+- name: Install Slack bot Compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ slack_bot_compose_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Pull, start and schedule daily updates of the Slack bot
+  ansible.builtin.include_role:
+    name: docker
+    tasks_from: compose_app
+  vars:
+    docker_compose_app_name: slack-bot
+    docker_compose_app_project: "{{ slack_bot_project_name }}"
+    docker_compose_app_file: "{{ slack_bot_compose_dir }}/compose.yml"
+    docker_compose_app_wait_timeout: "{{ slack_bot_wait_timeout }}"
