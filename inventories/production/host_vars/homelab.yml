@@ -1,3 +1,4 @@
 hostname: homelab
 ansible_user: homelab_admin
 ansible_port: 23145
+system_services_optional_ethernet: enp46s0

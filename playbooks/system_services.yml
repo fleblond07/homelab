@@ -1,5 +1,5 @@
 ---
-- name: Disable unused services
+- name: Configure system services
   hosts: homelab
   become: true
   roles:

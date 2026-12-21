@@ -69,7 +69,6 @@ ansible-playbook playbooks/security_updates.yml
 ansible-playbook playbooks/system_services.yml
 ansible-playbook playbooks/logging.yml
 ansible-playbook playbooks/docker.yml
-ansible-playbook playbooks/caddy.yml
 ansible-playbook playbooks/mariadb.yml
 ansible-playbook playbooks/cloudflare_tunnel.yml --ask-vault-pass
 ansible-playbook playbooks/tailscale.yml --ask-vault-pass

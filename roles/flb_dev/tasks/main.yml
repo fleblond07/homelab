@@ -39,21 +39,3 @@
     'Started' in (flb_dev_compose_up.stdout + flb_dev_compose_up.stderr) or
     'Building' in (flb_dev_compose_up.stdout + flb_dev_compose_up.stderr) or
     'Pulling' in (flb_dev_compose_up.stdout + flb_dev_compose_up.stderr)
-
-- name: Register flb.dev for Caddy  # noqa: var-naming[no-role-prefix]
-  ansible.builtin.set_fact:
-    caddy_public_services: >-
-      {{
-        caddy_public_services | default([]) + [
-          {
-            'name': flb_dev_caddy_service_name,
-            'hosts': flb_dev_hosts,
-            'upstreams': [flb_dev_container_name ~ ':' ~ flb_dev_port],
-            'security_profile': flb_dev_caddy_security_profile,
-            'verify_certificate': flb_dev_caddy_verify_certificate,
-            'verify_http_redirect': flb_dev_caddy_verify_http_redirect
-          }
-        ]
-      }}
-  when: flb_dev_caddy_enabled | bool
-  tags: [caddy]
