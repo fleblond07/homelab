@@ -41,9 +41,35 @@ For a manual rollback, set `beer_festival_revision` to a previously published
 40-character commit SHA in inventory and rerun the playbook. The timer respects
 that pin. Clear the variable and rerun the playbook to follow releases again.
 
-Keep `beer_festival_scraper_enabled` false unless the scraper image exists
-and both `beer_festival_scraper_token` and `beer_festival_claude_oauth_token`
-are configured in Vault.
+## Optional weekly festival and brewery research
+
+Deploy a release containing the Codex scraper and matching backend first.
+Set `beer_festival_scraper_enabled: true` and store a random
+`beer_festival_scraper_token` (32+ characters) in Vault. Leave
+`beer_festival_scraper_schedule_enabled` false. Run
+`ansible-playbook playbooks/beer_festival.yml --ask-vault-pass`.
+
+On the server sign in with ChatGPT and verify the login. Treat the private
+directory under `data/beer-festival/codex` as a credential. Never commit it.
+
+```sh
+cd /srv/homelab/compose/beer-festival
+sudo docker compose --env-file release.env -p beer-festival --profile scraper run --rm --no-deps --entrypoint codex scraper login --device-auth
+sudo docker compose --env-file release.env -p beer-festival --profile scraper run --rm --no-deps --entrypoint codex scraper login status
+```
+
+Set `beer_festival_scraper_schedule_enabled: true` and rerun the playbook.
+The persistent timer runs Mondays at 08:00 Paris time and can catch up after
+downtime. Use `sudo systemctl list-timers homelab-beer-festival-scraper.timer`
+and `sudo journalctl -u homelab-beer-festival-scraper.service -n 40`.
+Sign in again if authentication expires. Check proposals at `/admin`.
+
+The defaults allow 60 attempts including one retry per job and stop starting
+turns after 3 million reported tokens. Adjust `beer_festival_scraper_max_calls`,
+`beer_festival_scraper_retries` and `beer_festival_scraper_max_tokens` as needed.
+A running turn can exceed the token threshold. Partial failures mark the unit
+failed even if some proposals arrived. Disable scheduling and rerun the playbook
+before rolling back to a release without Codex support.
 
 ## Slack Bot
 

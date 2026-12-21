@@ -20,7 +20,6 @@ class BeerFestivalTemplates(unittest.TestCase):
             beer_festival_database_password="p" * 24,
             beer_festival_jwt_secret="j" * 40,
             beer_festival_scraper_token="s$" * 20,
-            beer_festival_claude_oauth_token="sk-ant-oat01-TOKEN",
         )
         for _ in range(3):
             for key, value in self.context.items():
@@ -52,16 +51,14 @@ class BeerFestivalTemplates(unittest.TestCase):
         self.assertEqual(scraper["profiles"], ["scraper"])
         self.assertEqual(scraper["image"], "ghcr.io/fleblond07/beer-festival-scraper:${APP_TAG:?Missing release tag}")
         self.assertNotIn("build", scraper)
-        self.assertEqual(scraper["command"], ["-api", "http://backend:1337", "-model", "sonnet", "-submit"])
+        self.assertEqual(scraper["command"], ["-api", "http://backend:1337", "-model", "", "-max-calls", "60", "-max-tokens", "3000000", "-retries", "1", "-lineups", "-submit"])
         self.assertEqual(scraper["environment"]["SCRAPER_TOKEN"], "s$$" * 20)
         self.assertEqual(backend["environment"]["SCRAPER_TOKEN"], "s$$" * 20)
-        self.assertEqual(scraper["environment"]["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-TOKEN")
         self.assertEqual(scraper["networks"], ["scraper"])
         self.assertIn("scraper", backend["networks"])
         self.assertNotIn("database", scraper["networks"])
-        self.assertNotIn("CLAUDE_CODE_OAUTH_TOKEN", backend["environment"])
         self.assertEqual(scraper["user"], "10001:10001")
-        self.assertIn("/home/scraper:uid=10001,gid=10001,mode=0700", scraper["tmpfs"])
+        self.assertIn("/srv/homelab/data/beer-festival/codex:/home/scraper/.codex", scraper["volumes"])
         self.assertTrue(scraper["read_only"])
         self.assertEqual(scraper["security_opt"], ["no-new-privileges:true"])
         self.assertEqual(scraper["cap_drop"], ["ALL"])
@@ -76,7 +73,7 @@ class BeerFestivalTemplates(unittest.TestCase):
         self.assertIn("flock /run/lock/homelab-compose-beer-festival.lock", service)
         self.assertIn("TimeoutStartSec=2h", service)
         self.assertNotIn("TOKEN", service)
-        self.assertIn("OnCalendar=*-*-1/2 04:30:00", timer)
+        self.assertIn("OnCalendar=Mon *-*-* 08:00:00 Europe/Paris", timer)
         self.assertIn("Persistent=true", timer)
 
 
