@@ -1,0 +1,4 @@
+---
+beer_festival_backup_dir: /srv/homelab/backups/beer-festival/daily
+beer_festival_backup_keep: 14
+beer_festival_backup_calendar: "*-*-* 02:30:00 UTC"

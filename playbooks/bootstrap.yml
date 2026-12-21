@@ -32,6 +32,9 @@
       tags: [flb-dev, app, caddy]
     - role: beer_festival
       tags: [beer-festival, app]
+    - role: beer_festival_backup
+      when: beer_festival_enabled | default(false) | bool
+      tags: [backups, beer-festival-backup]
     - role: slack_bot
       tags: [slack-bot, app]
     - role: cloudflare_tunnel

@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - roles/beer_festival/**
+      - roles/beer_festival_backup/**
+      - tests/test_beer_festival_backup.py
       - roles/slack_bot/**
       - roles/docker/**
       - roles/cloudflare_tunnel/**
@@ -17,6 +19,8 @@ on:
   push:
     paths:
       - roles/beer_festival/**
+      - roles/beer_festival_backup/**
+      - tests/test_beer_festival_backup.py
       - roles/slack_bot/**
       - roles/docker/**
       - roles/cloudflare_tunnel/**

@@ -1,0 +1,12 @@
+[Unit]
+Description=Verified Beer Festival PostgreSQL backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory={{ beer_festival_backup_dir }}
+ExecStart=/usr/local/sbin/homelab-beer-festival-backup {{ beer_festival_backup_keep }}
+UMask=0077
+TimeoutStartSec=30min
+Nice=10

@@ -5,3 +5,6 @@
   roles:
     - role: beer_festival
       tags: [beer-festival, app]
+    - role: beer_festival_backup
+      when: beer_festival_enabled | default(false) | bool
+      tags: [backups, beer-festival-backup]

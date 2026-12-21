@@ -1,0 +1,22 @@
+#!/bin/bash
+# systemd starts us in a dedicated, root-only directory.
+set -euo pipefail
+umask 077
+export LC_ALL=C
+keep=${1:?missing retention count}
+[[ $keep =~ ^[1-9][0-9]*$ ]] || exit 2
+container=homelab-beer-festival-postgres
+tmp=$(mktemp .pgdump.XXXXXXXX)
+trap 'rm -f -- "$tmp"' EXIT
+
+docker exec "$container" sh -ec 'exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$tmp"
+docker exec -i "$container" pg_restore --file=/dev/null < "$tmp"
+archive="postgres-$(date -u +%Y%m%dT%H%M%SZ).dump"
+mv -- "$tmp" "$archive"
+echo "Verified $archive"
+
+shopt -s nullglob
+archives=(postgres-????????T??????Z.dump)
+if (( ${#archives[@]} > keep )); then
+    rm -- "${archives[@]:0:${#archives[@]}-keep}"
+fi

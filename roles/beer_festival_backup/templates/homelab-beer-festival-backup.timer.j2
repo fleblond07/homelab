@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily Beer Festival database backup
+
+[Timer]
+OnCalendar={{ beer_festival_backup_calendar }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target
