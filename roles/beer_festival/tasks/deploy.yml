@@ -12,8 +12,11 @@
       - beer_festival_allowed_origins | length > 0
       - "'*' not in beer_festival_allowed_origins"
       - not (beer_festival_scraper_enabled | bool) or beer_festival_scraper_token | length >= 32
-      - not (beer_festival_scraper_enabled | bool) or beer_festival_claude_oauth_token | length > 0
-      - not (beer_festival_scraper_enabled | bool) or beer_festival_scraper_model is match('^[a-z0-9.-]+$')
+      - not (beer_festival_scraper_schedule_enabled | bool) or beer_festival_scraper_enabled | bool
+      - beer_festival_scraper_max_calls | int > 0
+      - beer_festival_scraper_max_tokens | int > 0
+      - beer_festival_scraper_retries | int in range(6)
+      - not (beer_festival_scraper_enabled | bool) or beer_festival_scraper_model is match('^[a-z0-9.-]*$')
     fail_msg: Configure Beer Festival secrets and public origins as described in docs/ghcr.md.
   no_log: true
 
@@ -70,6 +73,15 @@
     docker_compose_app_file: "{{ beer_festival_compose_dir }}/compose.yml"
     docker_compose_app_wait_timeout: "{{ beer_festival_wait_timeout }}"
 
+- name: Keep Codex login private to the scraper
+  ansible.builtin.file:
+    path: "{{ beer_festival_codex_dir }}"
+    state: directory
+    owner: "10001"
+    group: "10001"
+    mode: "0700"
+  when: beer_festival_scraper_enabled | bool
+
 - name: Install Beer Festival scraper systemd units
   ansible.builtin.template:
     src: "{{ item }}.j2"
@@ -89,17 +101,17 @@
     enabled: true
     state: "{{ 'restarted' if beer_festival_scraper_units.changed else 'started' }}"
     daemon_reload: true
-  when: beer_festival_scraper_enabled | bool
+  when: beer_festival_scraper_schedule_enabled | bool
 
 - name: Find an installed Beer Festival scraper timer
   ansible.builtin.stat:
     path: /etc/systemd/system/homelab-beer-festival-scraper.timer
   register: beer_festival_scraper_timer_file
-  when: not (beer_festival_scraper_enabled | bool)
+  when: not (beer_festival_scraper_schedule_enabled | bool)
 
 - name: Stop the disabled Beer Festival scraper timer
   ansible.builtin.systemd_service:
     name: homelab-beer-festival-scraper.timer
     enabled: false
     state: stopped
-  when: not (beer_festival_scraper_enabled | bool) and beer_festival_scraper_timer_file.stat.exists
+  when: not (beer_festival_scraper_schedule_enabled | bool) and beer_festival_scraper_timer_file.stat.exists

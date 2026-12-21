@@ -26,8 +26,12 @@ beer_festival_allowed_origins:
 beer_festival_wait_timeout: 300
 beer_festival_scraper_enabled: false
 beer_festival_scraper_token: ""
-beer_festival_claude_oauth_token: ""
+beer_festival_scraper_schedule_enabled: false
+beer_festival_codex_dir: "{{ beer_festival_storage_root }}/data/beer-festival/codex"
+beer_festival_scraper_max_calls: 60
+beer_festival_scraper_max_tokens: 3000000
+beer_festival_scraper_retries: 1
 beer_festival_scraper_image: ghcr.io/fleblond07/beer-festival-scraper
-beer_festival_scraper_model: sonnet
-beer_festival_scraper_calendar: "*-*-1/2 04:30:00"
+beer_festival_scraper_model: ""
+beer_festival_scraper_calendar: "Mon *-*-* 08:00:00 Europe/Paris"
 beer_festival_scraper_timeout: 2h

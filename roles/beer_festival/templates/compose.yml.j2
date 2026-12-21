@@ -68,14 +68,18 @@ services:
     image: {{ (beer_festival_scraper_image ~ ':${APP_TAG:?Missing release tag}') | to_json }}
     profiles: [scraper]
     user: "10001:10001"
-    command: ["-api", "http://backend:1337", "-model", {{ beer_festival_scraper_model | to_json }}, "-submit"]
+    command: ["-api", "http://backend:1337", "-model", {{ beer_festival_scraper_model | to_json }},
+              "-max-calls", "{{ beer_festival_scraper_max_calls | int }}",
+              "-max-tokens", "{{ beer_festival_scraper_max_tokens | int }}",
+              "-retries", "{{ beer_festival_scraper_retries | int }}", "-lineups", "-submit"]
     environment:
       SCRAPER_TOKEN: {{ beer_festival_scraper_token | replace('$', '$$') | to_json }}
-      CLAUDE_CODE_OAUTH_TOKEN: {{ beer_festival_claude_oauth_token | replace('$', '$$') | to_json }}
+    volumes:
+      - "{{ beer_festival_codex_dir }}:/home/scraper/.codex"
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     read_only: true
-    tmpfs: ["/tmp", "/home/scraper:uid=10001,gid=10001,mode=0700"]
+    tmpfs: ["/tmp"]
     dns: {{ homelab_networks_dns_servers | default(['1.1.1.1', '1.0.0.1']) | to_json }}
     networks: [scraper]
 
