@@ -1,0 +1,38 @@
+---
+- name: Validate backup retention
+  ansible.builtin.assert:
+    that: beer_festival_backup_keep | string is match('^[1-9][0-9]*$')
+
+- name: Create private PostgreSQL backup directory
+  ansible.builtin.file:
+    path: "{{ beer_festival_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install PostgreSQL backup script
+  ansible.builtin.copy:
+    src: homelab-beer-festival-backup
+    dest: /usr/local/sbin/homelab-beer-festival-backup
+    owner: root
+    group: root
+    mode: "0750"
+    validate: /bin/bash -n %s
+
+- name: Install PostgreSQL backup units
+  ansible.builtin.template:
+    src: "homelab-beer-festival-backup.{{ item }}.j2"
+    dest: "/etc/systemd/system/homelab-beer-festival-backup.{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [service, timer]
+  register: beer_festival_backup_units
+
+- name: Enable the daily PostgreSQL backup
+  ansible.builtin.systemd_service:
+    name: homelab-beer-festival-backup.timer
+    daemon_reload: true
+    enabled: true
+    state: "{{ 'restarted' if beer_festival_backup_units.changed else 'started' }}"

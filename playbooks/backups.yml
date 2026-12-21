@@ -1,7 +1,10 @@
 ---
-- name: Configure daily WordPress backups to Backblaze B2
+- name: Configure scheduled application backups
   hosts: homelab
   become: true
   roles:
     - role: wordpress_backup
       tags: [backups, wordpress-backup]
+    - role: beer_festival_backup
+      when: beer_festival_enabled | default(false) | bool
+      tags: [backups, beer-festival-backup]

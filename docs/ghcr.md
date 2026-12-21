@@ -55,3 +55,19 @@ Set `slack_bot_doppler_token` and `slack_bot_doppler_project` in Vault and
 check `slack_bot_doppler_config` before enabling the role. Run
 `ansible-playbook playbooks/slack_bot.yml --ask-vault-pass` and then rerun
 the Cloudflare tunnel playbook if the tunnel should reach this service.
+
+## Beer Festival PostgreSQL backups
+
+The Beer Festival and backup playbooks install a daily 02:30 UTC timer when
+Beer Festival is enabled. The last 14 verified dumps are kept locally in
+`/srv/homelab/backups/beer-festival/daily`. Manual dumps outside this
+directory are untouched. A complete pg_restore decode is required before
+rotation. Local copies do not protect against disk loss.
+
+Run a backup and inspect the schedule on the server with these commands.
+
+```sh
+sudo systemctl start homelab-beer-festival-backup.service
+sudo journalctl -u homelab-beer-festival-backup.service -n 10
+systemctl list-timers homelab-beer-festival-backup.timer
+```
