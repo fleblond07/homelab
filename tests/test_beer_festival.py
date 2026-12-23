@@ -65,6 +65,17 @@ class BeerFestivalTemplates(unittest.TestCase):
         self.assertNotIn("ports", scraper)
         self.assertFalse(compose["networks"]["scraper"])
 
+    def test_recap_credentials_stay_out_of_compose_and_units(self):
+        self.assertNotIn("ExecStopPost", self.render("homelab-beer-festival-scraper.service"))
+        self.context["beer_festival_scraper_enabled"] = True
+        self.context["beer_festival_scraper_mail"] = {"password": "do-not-export"}
+        service = self.render("homelab-beer-festival-scraper.service")
+        compose = self.render("compose.yml")
+        self.assertNotIn("do-not-export", compose + service)
+        self.assertIn("-json", yaml.safe_load(compose)["services"]["scraper"]["command"])
+        self.assertIn("ExecStopPost=", service)
+        self.assertIn("$$RUNTIME_DIRECTORY/report.json", service)
+
     def test_timer_and_service(self):
         service = self.render("homelab-beer-festival-scraper.service")
         timer = self.render("homelab-beer-festival-scraper.timer")

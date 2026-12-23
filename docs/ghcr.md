@@ -97,3 +97,31 @@ sudo systemctl start homelab-beer-festival-backup.service
 sudo journalctl -u homelab-beer-festival-backup.service -n 10
 systemctl list-timers homelab-beer-festival-backup.timer
 ```
+
+## Optional Beer Festival recap email
+
+Put this mapping in the encrypted production Vault with a dedicated SMTP
+account. Use port 587 for STARTTLS or 465 for implicit TLS.
+
+```yaml
+beer_festival_scraper_mail:
+  host: smtp.example.org
+  port: 587
+  username: reports@example.org
+  password: "replace-in-vault"
+  sender: reports@example.org
+  recipient: admin@example.org
+```
+
+Apply with `ansible-playbook playbooks/beer_festival.yml --ask-vault-pass`.
+Run `sudo /usr/local/sbin/beer-festival-recap.py --test` on the server to
+send a test without running research.
+
+The host sends one plain-text recap when the scraper service exits, including
+partial runs and timeouts. Manual Docker runs do not send mail. Source links
+come from web research and require verification. The API returns aggregate
+queue counts, so the detailed candidate list can include skipped duplicates.
+No message can be sent if the host is offline or SMTP fails. Check
+`sudo journalctl -u homelab-beer-festival-scraper.service -n 40` for delivery
+failures. Remove the mapping and reapply to disable email and delete the
+root-only SMTP config.
