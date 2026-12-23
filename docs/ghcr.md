@@ -59,7 +59,7 @@ sudo docker compose --env-file release.env -p beer-festival --profile scraper ru
 ```
 
 Set `beer_festival_scraper_schedule_enabled: true` and rerun the playbook.
-The persistent timer runs Mondays at 08:00 Paris time and can catch up after
+The timer runs Mondays at 02:00 Paris time. It skips missed runs after
 downtime. Use `sudo systemctl list-timers homelab-beer-festival-scraper.timer`
 and `sudo journalctl -u homelab-beer-festival-scraper.service -n 40`.
 Sign in again if authentication expires. Check proposals at `/admin`.

@@ -73,8 +73,8 @@ class BeerFestivalTemplates(unittest.TestCase):
         self.assertIn("flock /run/lock/homelab-compose-beer-festival.lock", service)
         self.assertIn("TimeoutStartSec=2h", service)
         self.assertNotIn("TOKEN", service)
-        self.assertIn("OnCalendar=Mon *-*-* 08:00:00 Europe/Paris", timer)
-        self.assertIn("Persistent=true", timer)
+        self.assertIn("OnCalendar=Mon *-*-* 02:00:00 Europe/Paris", timer)
+        self.assertIn("Persistent=false", timer)
 
 
 if __name__ == "__main__":
