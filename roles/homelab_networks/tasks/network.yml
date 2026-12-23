@@ -12,6 +12,7 @@
     argv: >-
       {{ ['docker', 'network', 'create']
          + (['--internal'] if homelab_networks_internal | default(false) | bool else [])
+         + (['--subnet', homelab_networks_subnet] if homelab_networks_subnet is defined else [])
          + [homelab_networks_name] }}
   when: homelab_networks_inspect.rc != 0
   changed_when: true
@@ -20,5 +21,8 @@
   ansible.builtin.assert:
     that:
       - (homelab_networks_inspect.stdout | from_json | first).Internal == (homelab_networks_internal | default(false) | bool)
-    fail_msg: "Existing Docker network has unexpected isolation settings; inspect it before changing attached services."
+      - >-
+        homelab_networks_subnet is not defined or
+        homelab_networks_subnet in (homelab_networks_inspect.stdout | from_json | first).IPAM.Config | map(attribute='Subnet')
+    fail_msg: "Existing Docker network has unexpected isolation or subnet settings; inspect it before changing attached services."
   when: homelab_networks_inspect.rc == 0

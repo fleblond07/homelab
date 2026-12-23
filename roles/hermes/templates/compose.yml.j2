@@ -1,0 +1,71 @@
+name: homelab-hermes
+
+services:
+  hermes:
+    image: {{ hermes_image | to_json }}
+    container_name: homelab-hermes
+    restart: unless-stopped
+    command: ["gateway", "run"]
+    environment:
+      HERMES_UID: {{ hermes_uid | string | to_json }}
+      HERMES_GID: {{ hermes_uid | string | to_json }}
+      HERMES_STREAM_RETRIES: "0"
+      TZ: {{ timezone | default('UTC') | to_json }}
+    sysctls:
+      net.ipv4.tcp_syn_retries: {{ hermes_connect_attempts }}
+    labels:
+      homelab.config-hash: {{ [hermes_managed_config, hermes_managed_env, hermes_model_certificate] | to_json | hash('sha256') | to_json }}
+    volumes:
+      - {{ (hermes_data_dir ~ ':/opt/data') | to_json }}
+      - {{ (hermes_config_dir ~ '/managed:/etc/hermes:ro') | to_json }}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; s = socket.socket(socket.AF_UNIX); s.settimeout(5); s.connect('/opt/data/gateway.sock')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
+    shm_size: 1g
+    mem_limit: {{ hermes_memory_limit | to_json }}
+    cpus: {{ hermes_cpu_limit }}
+    pids_limit: 1024
+    dns: {{ homelab_networks_dns_servers | to_json }}
+    networks:
+      hermes:
+        ipv4_address: {{ homelab_networks_hermes_address | to_json }}
+
+  tailscale:
+    image: {{ hermes_tailscale_image | to_json }}
+    container_name: homelab-hermes-tailscale
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: {{ hermes_tailscale_auth_key | replace('$', '$$') | to_json }}
+      TS_AUTH_ONCE: "true"
+      TS_HOSTNAME: {{ hermes_tailscale_hostname | to_json }}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "true"
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+    volumes:
+      - {{ (hermes_tailscale_data_dir ~ ':/var/lib/tailscale') | to_json }}
+      - {{ (hermes_config_dir ~ '/tailscale:/config:ro') | to_json }}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9002/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    dns: {{ homelab_networks_dns_servers | to_json }}
+    networks:
+      hermes:
+        ipv4_address: {{ homelab_networks_hermes_proxy_address | to_json }}
+
+networks:
+  hermes:
+    external: true
+    name: homelab-hermes

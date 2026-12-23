@@ -8,11 +8,13 @@ on:
       - roles/beer_festival_backup/**
       - tests/test_beer_festival_backup.py
       - roles/slack_bot/**
+      - roles/hermes/**
       - roles/docker/**
       - roles/cloudflare_tunnel/**
       - roles/homelab_networks/**
       - tests/test_beer_festival.py
       - tests/test_slack_bot.py
+      - tests/test_hermes.py
       - tests/test_compose_app.py
       - requirements-dev.txt
       - .github/workflows/app-tests.yml
@@ -22,11 +24,13 @@ on:
       - roles/beer_festival_backup/**
       - tests/test_beer_festival_backup.py
       - roles/slack_bot/**
+      - roles/hermes/**
       - roles/docker/**
       - roles/cloudflare_tunnel/**
       - roles/homelab_networks/**
       - tests/test_beer_festival.py
       - tests/test_slack_bot.py
+      - tests/test_hermes.py
       - tests/test_compose_app.py
       - requirements-dev.txt
       - .github/workflows/app-tests.yml

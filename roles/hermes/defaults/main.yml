@@ -1,0 +1,92 @@
+---
+hermes_enabled: false
+hermes_image: nousresearch/hermes-agent:v1.0.8@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
+hermes_tailscale_image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
+hermes_storage_root: /srv/homelab
+hermes_compose_dir: "{{ hermes_storage_root }}/compose/hermes"
+hermes_config_dir: "{{ hermes_storage_root }}/config/hermes"
+hermes_data_dir: "{{ hermes_storage_root }}/data/hermes"
+hermes_tailscale_data_dir: "{{ hermes_storage_root }}/data/hermes-tailscale"
+hermes_uid: "10000"
+hermes_memory_limit: 4g
+hermes_cpu_limit: 2
+hermes_wait_timeout: 300
+hermes_tailscale_hostname: hermes
+hermes_tailscale_auth_key: ""
+
+hermes_model_endpoint: ""
+hermes_model_name: qwen4-35b-a3b
+hermes_model_api_key: ""
+hermes_model_certificate: ""
+hermes_model_context_length: 65536
+hermes_model_reasoning_effort: high
+hermes_model_stale_timeout: 300
+hermes_model_background_timeout: 600
+hermes_connect_attempts: 2
+
+hermes_fallback_model: deepseek/deepseek-v4.1-flash-1214
+hermes_openrouter_api_key: ""
+
+hermes_managed_config:
+  model:
+    provider: private-model
+    default: "{{ hermes_model_name }}"
+  providers:
+    private-model:
+      base_url: "https://{{ hermes_model_endpoint }}/v1"
+      key_env: HERMES_PRIVATE_MODEL_API_KEY
+      ssl_ca_cert: /etc/hermes/private-model.crt
+      stale_timeout_seconds: "{{ hermes_model_stale_timeout }}"
+      models: "{{ {hermes_model_name: {'context_length': hermes_model_context_length, 'reasoning_efforts': ['low', 'high', 'xhigh']}} }}"
+  fallback_providers:
+    - provider: openrouter
+      model: "{{ hermes_fallback_model }}"
+      base_url: https://openrouter.ai/api/v1
+      key_env: OPENROUTER_API_KEY
+  provider_routing:
+    data_collection: deny
+    require_parameters: true
+  agent:
+    reasoning_effort: "{{ hermes_model_reasoning_effort }}"
+    api_max_retries: 1
+  delegation:
+    max_concurrent_children: 1
+  auxiliary:
+    vision:
+      provider: private-model
+      model: "{{ hermes_model_name }}"
+      timeout: "{{ hermes_model_background_timeout }}"
+    compression:
+      timeout: "{{ hermes_model_background_timeout }}"
+      no_progress_timeout: "{{ hermes_model_stale_timeout }}"
+    background_review:
+      timeout: "{{ hermes_model_background_timeout }}"
+    title_generation:
+      timeout: "{{ hermes_model_background_timeout }}"
+      reasoning_effort: low
+  webapp:
+    enabled: true
+    host: 0.0.0.0
+    port: 9120
+    public_url: "{{ hermes_public_url }}"
+  dashboard:
+    trusted_proxies: ["{{ homelab_networks_hermes_proxy_address }}"]
+  approvals:
+    mode: manual
+    cron_mode: deny
+    unattended_mode: deny
+  timezone: "{{ timezone | default('UTC') }}"
+
+hermes_managed_env:
+  HERMES_PRIVATE_MODEL_API_KEY: "{{ hermes_model_api_key }}"
+  OPENROUTER_API_KEY: "{{ hermes_openrouter_api_key }}"
+
+hermes_serve_config:
+  TCP:
+    "443":
+      HTTPS: true
+  Web:
+    "${TS_CERT_DOMAIN}:443":
+      Handlers:
+        /:
+          Proxy: "http://{{ homelab_networks_hermes_address }}:9120"

@@ -14,6 +14,22 @@
   loop_control:
     loop_var: homelab_networks_name
 
+- name: Ensure the Hermes network exists
+  ansible.builtin.include_tasks: network.yml
+  vars:
+    homelab_networks_name: homelab-hermes
+    homelab_networks_subnet: "{{ homelab_networks_hermes_subnet }}"
+  when: hermes_enabled | default(false) | bool
+
+- name: Validate allowed LAN endpoints
+  ansible.builtin.assert:
+    that:
+      - item.endpoint is match('^\d{1,3}(\.\d{1,3}){3}:\d{1,5}$')
+      - item.endpoint.split(':') | first | split('.') | map('int') | max < 256
+      - item.endpoint.split(':') | last | int in range(1, 65536)
+    fail_msg: "Containers may only be allowed to reach an IPv4 address and port on the LAN, not '{{ item.endpoint }}'."
+  loop: "{{ homelab_networks_allowed_lan_endpoints }}"
+
 - name: Install container firewall prerequisites
   ansible.builtin.apt:
     name: iptables

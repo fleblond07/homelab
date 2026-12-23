@@ -1,0 +1,4 @@
+---
+- name: Deploy Hermes when enabled
+  ansible.builtin.include_tasks: deploy.yml
+  when: hermes_enabled | bool

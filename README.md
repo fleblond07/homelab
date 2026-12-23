@@ -80,6 +80,8 @@ ansible-playbook playbooks/firewall.yml
 ansible-playbook playbooks/storage.yml
 ansible-playbook playbooks/backups.yml --ask-vault-pass
 ansible-playbook playbooks/beer_festival.yml --ask-vault-pass
+ansible-playbook playbooks/hermes.yml --ask-vault-pass
+ansible-playbook playbooks/hermes_validate.yml --ask-vault-pass
 ```
 
 Bootstrap roles are tagged, so a focused run can use tags such as `time`,
@@ -116,6 +118,10 @@ PostgreSQL database. It is included in bootstrap and enabled through inventory
 after supplying its secrets. See [application image updates](docs/ghcr.md) for deployment, monitoring and rollback.
 
 
+## Hermes
+
+The Hermes role runs a personal assistant, reachable only from the tailnet. It is
+disabled by default. See [Hermes](docs/hermes.md).
 
 ## Storage
 

@@ -1,0 +1,22 @@
+---
+- name: Validate the deployed Hermes models
+  hosts: homelab
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Call both models from the Hermes container
+      ansible.builtin.command:
+        argv: [docker, exec, -i, homelab-hermes, python3, "-"]
+        stdin: "{{ lookup('ansible.builtin.file', '../roles/hermes/files/validate.py') }}"
+      register: hermes_validation
+      changed_when: false
+      failed_when: false
+
+    - name: Show the results
+      ansible.builtin.debug:
+        msg: "{{ hermes_validation.stdout_lines + hermes_validation.stderr_lines }}"
+
+    - name: Require every check to pass
+      ansible.builtin.assert:
+        that: hermes_validation.rc == 0
+        fail_msg: At least one check failed, see the results above.

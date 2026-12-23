@@ -17,6 +17,7 @@
 - NextCloud - Private/VPN-Protected
 - Media Stack - Private
 - AI Lab - Private
+- Hermes - Private/VPN-Protected
 - Monitoring - Private
 
 ## External Providers
