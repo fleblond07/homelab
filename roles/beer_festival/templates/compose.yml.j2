@@ -71,7 +71,7 @@ services:
     command: ["-api", "http://backend:1337", "-model", {{ beer_festival_scraper_model | to_json }},
               "-max-calls", "{{ beer_festival_scraper_max_calls | int }}",
               "-max-tokens", "{{ beer_festival_scraper_max_tokens | int }}",
-              "-retries", "{{ beer_festival_scraper_retries | int }}", "-lineups", "-submit"]
+              "-retries", "{{ beer_festival_scraper_retries | int }}", "-lineups", {% if beer_festival_scraper_mail %}"-json", {% endif %}"-submit"]
     environment:
       SCRAPER_TOKEN: {{ beer_festival_scraper_token | replace('$', '$$') | to_json }}
     volumes:

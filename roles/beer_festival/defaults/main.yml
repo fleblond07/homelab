@@ -35,3 +35,4 @@ beer_festival_scraper_image: ghcr.io/fleblond07/beer-festival-scraper
 beer_festival_scraper_model: ""
 beer_festival_scraper_calendar: "Mon *-*-* 02:00:00 Europe/Paris"
 beer_festival_scraper_timeout: 2h
+beer_festival_scraper_mail: {}
