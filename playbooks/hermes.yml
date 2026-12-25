@@ -1,0 +1,7 @@
+---
+- name: Deploy the Hermes personal assistant
+  hosts: homelab
+  become: true
+  roles:
+    - role: hermes
+      tags: [hermes, app]

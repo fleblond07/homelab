@@ -1,0 +1,162 @@
+---
+- name: Validate Hermes model settings
+  ansible.builtin.assert:
+    that:
+      - hermes_model_name | length > 0
+      - hermes_model_context_length | int >= 64000
+      - hermes_model_reasoning_effort in ['low', 'high', 'xhigh']
+    fail_msg: >-
+      Set hermes_model_name to the name served by the model server, hermes_model_context_length to at least 64000 and
+      hermes_model_reasoning_effort to low, high or xhigh.
+
+- name: Require separate model credentials
+  ansible.builtin.assert:
+    that:
+      - hermes_model_api_key is match("^[^\\s']+$")
+      - hermes_openrouter_api_key is match("^[^\\s']+$")
+      - hermes_model_api_key != hermes_openrouter_api_key
+    fail_msg: Set hermes_model_api_key and hermes_openrouter_api_key in Vault, with two different keys.
+    quiet: true
+
+- name: Inspect the model server certificate
+  ansible.builtin.command:
+    argv: "{{ ['openssl', 'x509', '-noout'] + item }}"
+    stdin: "{{ hermes_model_certificate }}"
+  loop:
+    - [-checkip, "{{ hermes_model_endpoint.split(':') | first }}"]
+    - [-checkend, "604800"]
+  register: hermes_certificate_checks
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Require a valid certificate for the model server
+  ansible.builtin.assert:
+    that:
+      - hermes_certificate_checks.results[0].stdout is search('does match certificate')
+      - hermes_certificate_checks.results[1].rc == 0
+    fail_msg: >-
+      The certificate in hermes_model_certificate must be valid for {{ hermes_model_endpoint.split(':') | first }} and for
+      at least 7 more days. Otherwise every request would go to OpenRouter.
+
+- name: Discover the tailnet name
+  ansible.builtin.command:
+    argv: [tailscale, status, --json]
+  register: hermes_host_tailscale
+  changed_when: false
+  check_mode: false
+
+- name: Select the private Hermes URL
+  ansible.builtin.set_fact:
+    hermes_public_url: "https://{{ hermes_tailscale_hostname }}.{{ (hermes_host_tailscale.stdout | from_json).MagicDNSSuffix }}"
+
+- name: Inspect the Hermes Tailscale enrollment
+  ansible.builtin.stat:
+    path: "{{ hermes_tailscale_data_dir }}/tailscaled.state"
+  register: hermes_tailscale_state
+
+- name: Require a Tailscale key for the first enrollment
+  ansible.builtin.assert:
+    that:
+      - hermes_tailscale_state.stat.exists or hermes_tailscale_auth_key | length > 0
+    fail_msg: Set hermes_tailscale_auth_key in Vault before the first deployment.
+
+- name: Create Hermes directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ hermes_compose_dir }}", owner: root, group: root, mode: "0755"}
+    - {path: "{{ hermes_config_dir }}", owner: root, group: root, mode: "0755"}
+    - {path: "{{ hermes_config_dir }}/managed", owner: root, group: "{{ hermes_uid }}", mode: "0750"}
+    - {path: "{{ hermes_config_dir }}/tailscale", owner: root, group: root, mode: "0755"}
+    - {path: "{{ hermes_data_dir }}", owner: "{{ hermes_uid }}", group: "{{ hermes_uid }}", mode: "0700"}
+    - {path: "{{ hermes_tailscale_data_dir }}", owner: root, group: root, mode: "0700"}
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Install locked Hermes settings
+  ansible.builtin.copy:
+    content: "{{ hermes_managed_config | to_nice_yaml }}"
+    dest: "{{ hermes_config_dir }}/managed/config.yaml"
+    owner: root
+    group: "{{ hermes_uid }}"
+    mode: "0640"
+
+- name: Install the model server certificate
+  ansible.builtin.copy:
+    content: "{{ hermes_model_certificate }}\n"
+    dest: "{{ hermes_config_dir }}/managed/private-model.crt"
+    owner: root
+    group: "{{ hermes_uid }}"
+    mode: "0640"
+
+- name: Install Hermes credentials
+  ansible.builtin.copy:
+    content: |
+      {% for name, value in hermes_managed_env.items() %}
+      {{ name }}='{{ value }}'
+      {% endfor %}
+    dest: "{{ hermes_config_dir }}/managed/.env"
+    owner: root
+    group: "{{ hermes_uid }}"
+    mode: "0640"
+  no_log: true
+  diff: false
+
+- name: Install the private HTTPS route
+  ansible.builtin.copy:
+    content: "{{ hermes_serve_config | to_nice_json }}\n"
+    dest: "{{ hermes_config_dir }}/tailscale/serve.json"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install Hermes Compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ hermes_compose_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0600"
+    validate: docker compose -f %s config --quiet
+  no_log: true
+
+- name: Start Hermes and its private HTTPS access
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -f
+      - "{{ hermes_compose_dir }}/compose.yml"
+      - up
+      - -d
+      - --wait
+      - --wait-timeout
+      - "{{ hermes_wait_timeout }}"
+  register: hermes_compose_up
+  changed_when: hermes_compose_up.stderr is search('Created|Recreated|Started')
+  when: not ansible_check_mode
+
+- name: Read the enrolled Hermes hostname
+  ansible.builtin.command:
+    argv: [docker, exec, homelab-hermes-tailscale, tailscale, --socket=/tmp/tailscaled.sock, status, --json]
+  register: hermes_tailscale_status
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Require the expected private hostname
+  ansible.builtin.assert:
+    that:
+      - hermes_public_url ~ '.' == 'https://' ~ (hermes_tailscale_status.stdout | from_json).Self.DNSName
+    fail_msg: >-
+      Tailscale gave Hermes another name than the one in {{ hermes_public_url }}. Remove the older machine with that name from the
+      tailnet, or set hermes_tailscale_hostname.
+  when: not ansible_check_mode
+
+- name: Show the Hermes URL
+  ansible.builtin.debug:
+    msg: "Hermes: {{ hermes_public_url }} (Tailscale access only). Sign-in steps are in docs/hermes.md."

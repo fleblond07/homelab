@@ -43,6 +43,8 @@
       tags: [tailscale, vpn]
     - role: homepage
       tags: [homepage, monitoring]
+    - role: hermes
+      tags: [hermes, app]
     - role: ssh_hardening
       tags: [ssh, hardening]
     - role: ssh

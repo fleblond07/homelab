@@ -1,0 +1,153 @@
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SETTINGS = {
+    "hermes_enabled": True,
+    "hermes_model_endpoint": "192.0.2.10:8080",
+    "hermes_model_api_key": "LAN-SECRET",
+    "hermes_model_certificate": "CERTIFICATE",
+    "hermes_openrouter_api_key": "CLOUD-SECRET",
+    "hermes_public_url": "https://hermes.example.ts.net",
+    "hermes_tailscale_auth_key": "tskey-$ECRET",
+}
+
+
+def render(**settings):
+    with tempfile.TemporaryDirectory() as directory:
+        output = Path(directory)
+        play = {
+            "hosts": "localhost",
+            "connection": "local",
+            "gather_facts": False,
+            "vars_files": [str(ROOT / f"roles/{role}/defaults/main.yml") for role in ("homelab_networks", "hermes")],
+            "tasks": [
+                {
+                    "ansible.builtin.template": {
+                        "src": str(ROOT / "roles/homelab_networks/templates/container-firewall.sh.j2"),
+                        "dest": str(output / "firewall"),
+                    }
+                },
+                {
+                    "ansible.builtin.template": {
+                        "src": str(ROOT / "roles/hermes/templates/compose.yml.j2"),
+                        "dest": str(output / "compose"),
+                    }
+                },
+                {
+                    "ansible.builtin.copy": {
+                        "content": "{{ {'managed': hermes_managed_config, 'serve': hermes_serve_config, 'env': hermes_managed_env} | to_json }}",
+                        "dest": str(output / "config"),
+                    }
+                },
+            ],
+        }
+        playbook = output / "render.yml"
+        playbook.write_text(yaml.safe_dump([play]))
+        result = subprocess.run(
+            ["ansible-playbook", "-i", "localhost,", "-e", json.dumps(settings), str(playbook)],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode:
+            raise AssertionError(result.stdout + result.stderr)
+        config = json.loads((output / "config").read_text())
+        compose = yaml.safe_load((output / "compose").read_text())
+        return compose, config, (output / "firewall").read_text()
+
+
+class Hermes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.compose, config, cls.firewall = render(**SETTINGS)
+        cls.managed, cls.serve, cls.env = config["managed"], config["serve"], config["env"]
+
+    def test_nothing_is_reachable_without_the_tailnet(self):
+        for service in self.compose["services"].values():
+            self.assertNotIn("ports", service)
+            self.assertNotIn("network_mode", service)
+            self.assertNotIn("docker.sock", str(service))
+        self.assertNotIn("AllowFunnel", self.serve)
+
+    def test_private_route_and_trusted_proxy_match_the_container_addresses(self):
+        address = {name: service["networks"]["hermes"]["ipv4_address"] for name, service in self.compose["services"].items()}
+        handler = self.serve["Web"]["${TS_CERT_DOMAIN}:443"]["Handlers"]["/"]
+        self.assertEqual(handler, {"Proxy": f"http://{address['hermes']}:9120"})
+        self.assertEqual(self.managed["dashboard"]["trusted_proxies"], [address["tailscale"]])
+
+    def test_containers_run_with_reduced_privileges(self):
+        for service in self.compose["services"].values():
+            self.assertEqual(service["cap_drop"], ["ALL"])
+            self.assertEqual(service["security_opt"], ["no-new-privileges:true"])
+            self.assertNotIn("privileged", service)
+            self.assertIn("@sha256:", service["image"])
+
+    def test_local_model_is_primary_with_its_own_certificate_and_key(self):
+        self.assertEqual(self.managed["model"], {"provider": "private-model", "default": "qwen4-35b-a3b"})
+        provider = self.managed["providers"]["private-model"]
+        self.assertEqual(provider["base_url"], "https://192.0.2.10:8080/v1")
+        self.assertEqual(provider["ssl_ca_cert"], "/etc/hermes/private-model.crt")
+        self.assertNotIn("ssl_verify", provider)
+        self.assertEqual(
+            provider["models"]["qwen4-35b-a3b"],
+            {"context_length": 65536, "reasoning_efforts": ["low", "high", "xhigh"]},
+        )
+        self.assertEqual(self.env[provider["key_env"]], "LAN-SECRET")
+
+    def test_openrouter_is_the_only_fallback_and_may_not_keep_data(self):
+        (fallback,) = self.managed["fallback_providers"]
+        self.assertEqual((fallback["provider"], fallback["model"]), ("openrouter", "deepseek/deepseek-v4.1-flash-1214"))
+        self.assertEqual(self.env[fallback["key_env"]], "CLOUD-SECRET")
+        self.assertEqual(self.managed["provider_routing"]["data_collection"], "deny")
+
+    def test_unavailable_model_is_detected_without_repeated_attempts(self):
+        self.assertEqual(self.managed["agent"]["api_max_retries"], 1)
+        hermes = self.compose["services"]["hermes"]
+        self.assertEqual(hermes["environment"]["HERMES_STREAM_RETRIES"], "0")
+        self.assertEqual(hermes["sysctls"], {"net.ipv4.tcp_syn_retries": 2})
+
+    def test_only_supported_reasoning_levels_are_requested(self):
+        self.assertEqual(self.managed["agent"]["reasoning_effort"], "high")
+        self.assertEqual(self.managed["auxiliary"]["title_generation"]["reasoning_effort"], "low")
+
+    def test_secrets_stay_out_of_settings_and_compose(self):
+        for rendered in (self.managed, self.compose):
+            self.assertNotIn("LAN-SECRET", str(rendered))
+            self.assertNotIn("CLOUD-SECRET", str(rendered))
+
+    def test_risky_commands_need_approval_and_settings_are_read_only(self):
+        self.assertEqual(self.managed["approvals"], {"mode": "manual", "cron_mode": "deny", "unattended_mode": "deny"})
+        self.assertIn("/srv/homelab/config/hermes/managed:/etc/hermes:ro", self.compose["services"]["hermes"]["volumes"])
+
+    def test_auth_key_is_escaped_for_compose(self):
+        self.assertEqual(self.compose["services"]["tailscale"]["environment"]["TS_AUTHKEY"], "tskey-$$ECRET")
+        self.assertNotIn("ECRET", str(self.compose["services"]["hermes"]))
+
+    def test_changed_settings_key_or_certificate_recreate_hermes(self):
+        label = "homelab.config-hash"
+        hashes = {self.compose["services"]["hermes"]["labels"][label]}
+        for name in ("hermes_model_name", "hermes_model_api_key", "hermes_model_certificate"):
+            compose, *_ = render(**SETTINGS | {name: "changed"})
+            hashes.add(compose["services"]["hermes"]["labels"][label])
+        self.assertEqual(len(hashes), 4)
+
+    def test_firewall_opens_one_lan_endpoint_for_hermes_before_blocking_the_lan(self):
+        rules = [line.strip() for line in self.firewall.splitlines() if "-A HOMELAB-CONTAINER-EGRESS" in line]
+        allowed = [index for index, rule in enumerate(rules) if "--dport" in rule]
+        self.assertEqual(len(allowed), 1)
+        self.assertIn("-s 172.30.93.10 -d 192.0.2.10 -p tcp --dport 8080 -j RETURN", rules[allowed[0]])
+        self.assertLess(allowed[0], min(index for index, rule in enumerate(rules) if rule.endswith("-j DROP")))
+
+    def test_firewall_opens_nothing_when_hermes_is_disabled(self):
+        *_, firewall = render(**SETTINGS | {"hermes_enabled": False})
+        self.assertNotIn("--dport", firewall)
+
+
+if __name__ == "__main__":
+    unittest.main()
