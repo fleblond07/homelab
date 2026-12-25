@@ -11,9 +11,9 @@ homelab_networks_blocked_ipv4:
 homelab_networks_blocked_ipv6:
   - fc00::/7
   - fe80::/10
-homelab_networks_hermes_subnet: 172.30.93.0/28
-homelab_networks_hermes_address: 172.30.93.10
-homelab_networks_hermes_proxy_address: 172.30.93.11
+homelab_networks_hermes_subnet: 10.93.0.0/28
+homelab_networks_hermes_address: 10.93.0.10
+homelab_networks_hermes_proxy_address: 10.93.0.11
 homelab_networks_allowed_lan_endpoints: >-
   {{ [{'source': homelab_networks_hermes_address, 'endpoint': hermes_model_endpoint | default('')}]
      if hermes_enabled | default(false) | bool else [] }}

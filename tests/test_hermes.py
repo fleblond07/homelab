@@ -1,3 +1,4 @@
+import ipaddress
 import json
 import subprocess
 import tempfile
@@ -125,6 +126,14 @@ class Hermes(unittest.TestCase):
         self.assertEqual(self.managed["approvals"], {"mode": "manual", "cron_mode": "deny", "unattended_mode": "deny"})
         self.assertIn("/srv/homelab/config/hermes/managed:/etc/hermes:ro", self.compose["services"]["hermes"]["volumes"])
 
+    def test_network_range_is_never_assigned_automatically_by_docker(self):
+        defaults = yaml.safe_load((ROOT / "roles/homelab_networks/defaults/main.yml").read_text())
+        subnet = ipaddress.ip_network(defaults["homelab_networks_hermes_subnet"])
+        for pool in ("172.16.0.0/12", "192.168.0.0/16"):
+            self.assertFalse(subnet.overlaps(ipaddress.ip_network(pool)))
+        for name in ("homelab_networks_hermes_address", "homelab_networks_hermes_proxy_address"):
+            self.assertIn(ipaddress.ip_address(defaults[name]), subnet)
+
     def test_auth_key_is_escaped_for_compose(self):
         self.assertEqual(self.compose["services"]["tailscale"]["environment"]["TS_AUTHKEY"], "tskey-$$ECRET")
         self.assertNotIn("ECRET", str(self.compose["services"]["hermes"]))
@@ -141,7 +150,7 @@ class Hermes(unittest.TestCase):
         rules = [line.strip() for line in self.firewall.splitlines() if "-A HOMELAB-CONTAINER-EGRESS" in line]
         allowed = [index for index, rule in enumerate(rules) if "--dport" in rule]
         self.assertEqual(len(allowed), 1)
-        self.assertIn("-s 172.30.93.10 -d 192.0.2.10 -p tcp --dport 8080 -j RETURN", rules[allowed[0]])
+        self.assertIn("-s 10.93.0.10 -d 192.0.2.10 -p tcp --dport 8080 -j RETURN", rules[allowed[0]])
         self.assertLess(allowed[0], min(index for index, rule in enumerate(rules) if rule.endswith("-j DROP")))
 
     def test_firewall_opens_nothing_when_hermes_is_disabled(self):
