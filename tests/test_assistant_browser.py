@@ -18,3 +18,14 @@ class BrowserTest(unittest.TestCase):
         self.assertEqual(service['cap_drop'], ['ALL'])
         defaults = yaml.safe_load((ROLE / 'defaults/main.yml').read_text())
         self.assertIs(defaults['assistant_browser_enabled'], False)
+
+    def test_readiness_and_build_policy(self):
+        service = yaml.safe_load((ROLE / 'files/compose.yaml').read_text())['services']['browser']
+        self.assertIn('healthcheck', service)
+        self.assertIn('xdpyinfo', str(service['healthcheck']))
+        self.assertIn('5900', str(service['healthcheck']))
+        tasks = (ROLE / 'tasks/main.yml').read_text()
+        self.assertNotIn('up --build', tasks)
+        self.assertNotIn('.stderr', tasks)
+        self.assertIn('--wait-timeout', tasks)
+        self.assertIn('checksum', tasks)

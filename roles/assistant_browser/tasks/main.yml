@@ -36,6 +36,7 @@
         - .dockerignore
         - desktop.sh
         - coursesu.py
+      register: assistant_browser_inputs
 
     - name: Install isolated Compose configuration
       ansible.builtin.copy:
@@ -43,9 +44,42 @@
         dest: /opt/assistant-browser/compose.yaml
         mode: "0600"
 
-    - name: Reconcile browser with the staged image
-      ansible.builtin.command:
-        cmd: docker compose up --build --detach
-        chdir: /opt/assistant-browser
-      register: assistant_browser_result
-      changed_when: assistant_browser_result.stderr is search('Created|Started|Recreated')
+    - name: Reconcile the content-addressed browser image and service
+      when: not ansible_check_mode
+      block:
+        - name: Record the revision of the staged build inputs
+          ansible.builtin.copy:
+            content: "BROWSER_REVISION={{ assistant_browser_revision }}\n"
+            dest: /opt/assistant-browser/.env
+            mode: "0600"
+
+        - name: Look up the exact local image
+          ansible.builtin.command:
+            argv: [docker, image, ls, --quiet, "assistant-browser:{{ assistant_browser_revision }}"]
+          register: assistant_browser_image
+          changed_when: false
+
+        - name: Build missing browser image
+          ansible.builtin.command:
+            argv: [docker, build, --tag, "assistant-browser:{{ assistant_browser_revision }}", /opt/assistant-browser/build]
+          when: not assistant_browser_image.stdout
+          changed_when: true
+
+        - name: Read current running container ID
+          ansible.builtin.command: docker ps --quiet --filter name=^/assistant-browser$
+          register: assistant_browser_before
+          changed_when: false
+
+        - name: Start the desired service and require a healthy desktop
+          ansible.builtin.command:
+            cmd: docker compose up --no-build --wait --wait-timeout 60
+            chdir: /opt/assistant-browser
+          changed_when: false
+
+        - name: Detect service start or replacement by running container ID
+          ansible.builtin.command: docker ps --quiet --filter name=^/assistant-browser$
+          register: assistant_browser_after
+          failed_when: assistant_browser_after.rc != 0 or not assistant_browser_after.stdout
+          changed_when: assistant_browser_after.stdout != assistant_browser_before.stdout
+      vars:
+        assistant_browser_revision: "{{ assistant_browser_inputs.results | map(attribute='checksum') | join | hash('sha256') }}"
