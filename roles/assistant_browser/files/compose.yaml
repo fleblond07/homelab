@@ -1,0 +1,13 @@
+---
+services:
+  browser:
+    build: ./build
+    container_name: assistant-browser
+    user: "1000:1000"
+    init: true
+    restart: unless-stopped
+    shm_size: 1gb
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./profile:/home/pwuser/.local/share/ao

@@ -1,0 +1,51 @@
+---
+- name: Provision isolated browser only when opted in
+  when: assistant_browser_enabled | bool
+  block:
+    - name: Require an absolute controller checkout path
+      ansible.builtin.assert:
+        that:
+          - assistant_browser_source is match('^/.+')
+
+    - name: Create private application directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - /opt/assistant-browser
+        - /opt/assistant-browser/build
+
+    - name: Create persistent profile outside the build context
+      ansible.builtin.file:
+        path: /opt/assistant-browser/profile
+        state: directory
+        owner: "1000"
+        group: "1000"
+        mode: "0700"
+
+    - name: Stage only reviewed build inputs
+      ansible.builtin.copy:
+        src: "{{ assistant_browser_source }}/{{ item }}"
+        dest: "/opt/assistant-browser/build/{{ item }}"
+        mode: "0644"
+      loop:
+        - Dockerfile
+        - .dockerignore
+        - desktop.sh
+        - coursesu.py
+
+    - name: Install isolated Compose configuration
+      ansible.builtin.copy:
+        src: compose.yaml
+        dest: /opt/assistant-browser/compose.yaml
+        mode: "0600"
+
+    - name: Reconcile browser with the staged image
+      ansible.builtin.command:
+        cmd: docker compose up --build --detach
+        chdir: /opt/assistant-browser
+      register: assistant_browser_result
+      changed_when: assistant_browser_result.stderr is search('Created|Started|Recreated')
