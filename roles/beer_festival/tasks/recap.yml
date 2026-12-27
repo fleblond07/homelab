@@ -1,0 +1,37 @@
+---
+- name: Validate dedicated scraper SMTP settings
+  ansible.builtin.assert:
+    that:
+      - beer_festival_scraper_mail.port in [465, 587]
+      - beer_festival_scraper_mail.host | length > 0
+      - beer_festival_scraper_mail.username | length > 0
+      - beer_festival_scraper_mail.password | length > 0
+      - "'@' in beer_festival_scraper_mail.sender"
+      - "'@' in beer_festival_scraper_mail.recipient"
+  no_log: true
+  when: beer_festival_scraper_enabled | bool and beer_festival_scraper_mail | length > 0
+
+- name: Install scraper recap helper
+  ansible.builtin.copy:
+    src: scraper_recap.py
+    dest: /usr/local/sbin/beer-festival-recap.py
+    owner: root
+    group: root
+    mode: "0700"
+  when: beer_festival_scraper_enabled | bool and beer_festival_scraper_mail | length > 0
+
+- name: Install private SMTP configuration
+  ansible.builtin.copy:
+    content: "{{ beer_festival_scraper_mail | to_nice_json }}"
+    dest: /etc/homelab-beer-festival-mail.json
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  when: beer_festival_scraper_enabled | bool and beer_festival_scraper_mail | length > 0
+
+- name: Remove unused SMTP configuration
+  ansible.builtin.file:
+    path: /etc/homelab-beer-festival-mail.json
+    state: absent
+  when: not (beer_festival_scraper_enabled | bool and beer_festival_scraper_mail | length > 0)

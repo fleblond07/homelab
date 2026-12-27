@@ -52,6 +52,9 @@
     version: "{{ beer_festival_repo_version }}"
     update: true
 
+- name: Configure optional scraper recap
+  ansible.builtin.include_tasks: recap.yml
+
 - name: Install Beer Festival Compose file
   ansible.builtin.template:
     src: compose.yml.j2
