@@ -18,6 +18,9 @@ services:
     volumes:
       - {{ (hermes_data_dir ~ ':/opt/data') | to_json }}
       - {{ (hermes_config_dir ~ '/managed:/etc/hermes:ro') | to_json }}
+{% if hermes_cart_reader_enabled | bool %}
+      - /opt/assistant-browser/reader:/run/cart-reader:ro
+{% endif %}
     healthcheck:
       test: ["CMD", "python3", "-c", "import socket; s = socket.socket(socket.AF_UNIX); s.settimeout(5); s.connect('/opt/data/gateway.sock')"]
       interval: 30s

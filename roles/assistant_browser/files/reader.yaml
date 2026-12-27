@@ -1,0 +1,6 @@
+---
+services:
+  browser:
+    command: ["python", "-m", "ao.reader"]
+    volumes:
+      - ./reader:/run/cart-reader
