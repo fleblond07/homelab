@@ -1,0 +1,7 @@
+---
+- name: Provision an optional private browser
+  hosts: homelab
+  become: true
+  roles:
+    - role: assistant_browser
+      tags: [assistant_browser]

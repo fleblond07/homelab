@@ -1,0 +1,134 @@
+---
+- name: Provision isolated browser only when opted in
+  when: assistant_browser_enabled | bool
+  block:
+    - name: Require an absolute controller checkout path
+      ansible.builtin.assert:
+        that:
+          - assistant_browser_source is match('^/.+')
+
+    - name: Require an encrypted provider mapping supplied by inventory
+      ansible.builtin.assert:
+        that:
+          - vault_assistant_browser_providers is defined
+          - vault_assistant_browser_providers is mapping
+          - vault_assistant_browser_providers | length > 0
+      no_log: true
+
+    - name: Create private application directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - /opt/assistant-browser
+        - /opt/assistant-browser/build
+        - /opt/assistant-browser/build/ao
+
+    - name: Restrict the credential directory to the runtime group
+      ansible.builtin.file:
+        path: /opt/assistant-browser/secrets
+        state: directory
+        owner: root
+        group: "1000"
+        mode: "0710"
+
+    - name: Materialize vaulted credentials outside the build and profile
+      ansible.builtin.copy:
+        content: "{{ vault_assistant_browser_providers | to_json }}"
+        dest: /opt/assistant-browser/secrets/providers.json
+        owner: "1000"
+        group: "1000"
+        mode: "0400"
+      no_log: true
+      diff: false
+
+    - name: Create persistent profile outside the build context
+      ansible.builtin.file:
+        path: /opt/assistant-browser/profile
+        state: directory
+        owner: "1000"
+        group: "1000"
+        mode: "0700"
+
+    - name: Collect reviewed Python modules on the controller
+      ansible.builtin.set_fact:
+        assistant_browser_modules: "{{ query('ansible.builtin.fileglob', assistant_browser_source ~ '/ao/*.py') | map('basename') | sort }}"
+
+    - name: Require a valid package before changing the build context
+      ansible.builtin.assert:
+        that:
+          - "'__main__.py' in assistant_browser_modules"
+          - "'cli.py' in assistant_browser_modules"
+
+    - name: Identify obsolete staged modules
+      ansible.builtin.find:
+        paths: /opt/assistant-browser/build/ao
+        patterns: '*.py'
+      register: assistant_browser_staged
+      when: not ansible_check_mode
+
+    - name: Remove retired modules from the managed build context
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ assistant_browser_staged.files | default([]) | map(attribute='path') | list }}"
+      when: item | basename not in assistant_browser_modules
+
+    - name: Stage only the build recipe and Python package
+      ansible.builtin.copy:
+        src: "{{ assistant_browser_source }}/{{ item }}"
+        dest: "/opt/assistant-browser/build/{{ item }}"
+        mode: "0644"
+      loop: "{{ ['Dockerfile', '.dockerignore'] + (assistant_browser_modules | map('regex_replace', '^', 'ao/') | list) }}"
+      register: assistant_browser_inputs
+
+    - name: Install isolated Compose configuration
+      ansible.builtin.copy:
+        src: compose.yaml
+        dest: /opt/assistant-browser/compose.yaml
+        mode: "0600"
+
+    - name: Reconcile the content-addressed browser image and service
+      when: not ansible_check_mode
+      block:
+        - name: Record the revision of the staged build inputs
+          ansible.builtin.copy:
+            content: "BROWSER_REVISION={{ assistant_browser_revision }}\n"
+            dest: /opt/assistant-browser/.env
+            mode: "0600"
+
+        - name: Look up the exact local image
+          ansible.builtin.command:
+            argv: [docker, image, ls, --quiet, "assistant-browser:{{ assistant_browser_revision }}"]
+          register: assistant_browser_image
+          changed_when: false
+
+        - name: Build missing browser image
+          ansible.builtin.command:
+            argv: [docker, build, --tag, "assistant-browser:{{ assistant_browser_revision }}", /opt/assistant-browser/build]
+          when: not assistant_browser_image.stdout
+          changed_when: true
+
+        - name: Read current running container ID
+          ansible.builtin.command: docker ps --quiet --filter name=^/assistant-browser$
+          register: assistant_browser_before
+          changed_when: false
+
+        - name: Start the desired service and require a healthy browser
+          ansible.builtin.command:
+            cmd: docker compose up --no-build --wait --wait-timeout 60
+            chdir: /opt/assistant-browser
+          changed_when: false
+
+        - name: Detect service start or replacement by running container ID
+          ansible.builtin.command: docker ps --quiet --filter name=^/assistant-browser$
+          register: assistant_browser_after
+          failed_when: assistant_browser_after.rc != 0 or not assistant_browser_after.stdout
+          changed_when: assistant_browser_after.stdout != assistant_browser_before.stdout
+      vars:
+        assistant_browser_revision: >-
+          {{ (assistant_browser_inputs.results | map(attribute='item') | list +
+              assistant_browser_inputs.results | map(attribute='checksum') | list) | to_json | hash('sha256') }}

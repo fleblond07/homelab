@@ -1,0 +1,9 @@
+# Headless assistant tools
+
+Standalone opt-in role; no playbook application without approval. Use Docker Engine 25+ and Compose 2.20.2+ with a functional non-root Chromium sandbox. Configure `assistant_browser_enabled: true` and `assistant_browser_source` as an absolute reviewed controller checkout. Only Dockerfile, .dockerignore and ao/*.py are staged. All registered modules must be trusted.
+
+In the existing encrypted inventory Vault, define `vault_assistant_browser_providers` as a mapping keyed by provider ID, each containing nonempty string fields `username` and `password`. Use the Vault editor, never CLI arguments, plaintext inventory, Git or chat. No live credentials are bundled. On the host, Ansible writes a decrypted 0400 UID 1000 JSON file in a restricted directory mounted read-only. Exclude secrets and the persistent browser profiles from ordinary backups. Rotate secrets through Vault and reapply with approval. Revoke the old session and clear its profile before switching accounts.
+
+No network service or Docker socket is exposed. Use a restricted operator to run `docker exec assistant-browser python -m ao health`; do not give an agent arbitrary Docker access. Run one job per provider at a time. The health check launches a disposable sandboxed browser without a retailer login. If it fails, stop; do not grant privileges or disable sandboxing.
+
+With approval, test initial deployment, unchanged rerun, stopped-service recovery, secret rotation and failed startup using disposable data. Verify a new module changes the image revision, and secret rotation alone does not. Rebuilds can interrupt active jobs. To stop, use Compose down in /opt/assistant-browser with approval; profiles and secrets remain until intentionally removed. Disabling the flag only skips provisioning.

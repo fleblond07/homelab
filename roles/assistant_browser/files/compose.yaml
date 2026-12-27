@@ -1,0 +1,22 @@
+---
+services:
+  browser:
+    image: "assistant-browser:${BROWSER_REVISION:?missing build revision}"
+    pull_policy: never
+    healthcheck:
+      test: ["CMD", "python", "-m", "ao", "health"]
+      interval: 5m
+      timeout: 15s
+      retries: 2
+      start_period: 30s
+      start_interval: 5s
+    container_name: assistant-browser
+    user: "1000:1000"
+    init: true
+    restart: unless-stopped
+    shm_size: 1gb
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./profile:/home/pwuser/.local/share/ao
+      - ./secrets:/run/ao:ro
