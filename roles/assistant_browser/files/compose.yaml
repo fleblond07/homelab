@@ -4,18 +4,12 @@ services:
     image: "assistant-browser:${BROWSER_REVISION:?missing build revision}"
     pull_policy: never
     healthcheck:
-      # Check the loopback VNC listener without opening a second viewer session.
-      test:
-        - CMD-SHELL
-        - >-
-          xdpyinfo >/dev/null &&
-          python -c "from pathlib import Path; import sys;
-          sys.exit(not any(row.split()[1] == '0100007F:%04X' % 5900 and row.split()[3] == '0A'
-          for row in Path('/proc/net/tcp').read_text().splitlines()[1:]))"
-      interval: 5s
-      timeout: 3s
-      retries: 5
-      start_period: 5s
+      test: ["CMD", "python", "-m", "ao", "health"]
+      interval: 5m
+      timeout: 15s
+      retries: 2
+      start_period: 30s
+      start_interval: 5s
     container_name: assistant-browser
     user: "1000:1000"
     init: true
@@ -25,3 +19,4 @@ services:
     security_opt: ["no-new-privileges:true"]
     volumes:
       - ./profile:/home/pwuser/.local/share/ao
+      - ./secrets:/run/ao:ro
