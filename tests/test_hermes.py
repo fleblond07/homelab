@@ -103,9 +103,19 @@ class Hermes(unittest.TestCase):
 
     def test_openrouter_is_the_only_fallback_and_may_not_keep_data(self):
         (fallback,) = self.managed["fallback_providers"]
-        self.assertEqual((fallback["provider"], fallback["model"]), ("openrouter", "deepseek/deepseek-v4.1-flash-1214"))
+        self.assertEqual((fallback["provider"], fallback["model"]), ("openrouter", "z-ai/glm-4.7-flash"))
         self.assertEqual(self.env[fallback["key_env"]], "CLOUD-SECRET")
         self.assertEqual(self.managed["provider_routing"]["data_collection"], "deny")
+
+    def test_compression_follows_the_configured_fallback_without_reasoning(self):
+        _, config, _ = render(**SETTINGS, hermes_fallback_model="example/override")
+        managed = config["managed"]
+        compression = managed["auxiliary"]["compression"]
+        self.assertEqual(compression["provider"], "openrouter")
+        self.assertEqual(compression["model"], "example/override")
+        self.assertEqual(managed["fallback_providers"][0]["model"], compression["model"])
+        self.assertEqual(compression["reasoning_effort"], "none")
+        self.assertEqual(managed["compression"], {"enabled": True, "threshold": 0.65, "target_ratio": 0.20})
 
     def test_unavailable_model_is_detected_without_repeated_attempts(self):
         self.assertEqual(self.managed["agent"]["api_max_retries"], 1)
@@ -114,7 +124,7 @@ class Hermes(unittest.TestCase):
         self.assertEqual(hermes["sysctls"], {"net.ipv4.tcp_syn_retries": 2})
 
     def test_only_supported_reasoning_levels_are_requested(self):
-        self.assertEqual(self.managed["agent"]["reasoning_effort"], "high")
+        self.assertEqual(self.managed["agent"]["reasoning_effort"], "low")
         self.assertEqual(self.managed["auxiliary"]["title_generation"]["reasoning_effort"], "low")
 
     def test_secrets_stay_out_of_settings_and_compose(self):
