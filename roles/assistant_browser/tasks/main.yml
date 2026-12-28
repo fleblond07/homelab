@@ -93,6 +93,10 @@
 
     - name: Reconcile the content-addressed browser image and service
       when: not ansible_check_mode
+      vars:
+        assistant_browser_revision: >-
+          {{ (assistant_browser_inputs.results | map(attribute='item') | list +
+              assistant_browser_inputs.results | map(attribute='checksum') | list) | to_json | hash('sha256') }}
       block:
         - name: Record the revision of the staged build inputs
           ansible.builtin.copy:
@@ -128,7 +132,3 @@
           register: assistant_browser_after
           failed_when: assistant_browser_after.rc != 0 or not assistant_browser_after.stdout
           changed_when: assistant_browser_after.stdout != assistant_browser_before.stdout
-      vars:
-        assistant_browser_revision: >-
-          {{ (assistant_browser_inputs.results | map(attribute='item') | list +
-              assistant_browser_inputs.results | map(attribute='checksum') | list) | to_json | hash('sha256') }}
