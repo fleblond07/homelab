@@ -16,7 +16,11 @@ services:
     restart: unless-stopped
     shm_size: 1gb
     cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=/opt/assistant-browser/seccomp.json
+    labels:
+      browser.seccomp.revision: "${BROWSER_SECCOMP_REVISION:?missing policy revision}"
     volumes:
       - ./profile:/home/pwuser/.local/share/ao
       - ./secrets:/run/ao:ro

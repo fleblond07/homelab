@@ -107,6 +107,15 @@
       loop: "{{ ['Dockerfile', '.dockerignore'] + (assistant_browser_modules | map('regex_replace', '^', 'ao/') | list) }}"
       register: assistant_browser_inputs
 
+    - name: Install the sandbox policy outside the browser build context
+      ansible.builtin.copy:
+        src: seccomp.json
+        dest: /opt/assistant-browser/seccomp.json
+        owner: root
+        group: root
+        mode: "0600"
+      register: assistant_browser_seccomp
+
     - name: Install isolated Compose configuration
       ansible.builtin.copy:
         src: compose.yaml
@@ -131,6 +140,7 @@
           ansible.builtin.copy:
             content: |
               BROWSER_REVISION={{ assistant_browser_revision }}
+              BROWSER_SECCOMP_REVISION={{ assistant_browser_seccomp.checksum }}
               COMPOSE_FILE=compose.yaml{{ ':reader.yaml' if assistant_browser_cart_reader_enabled | bool else '' }}
             dest: /opt/assistant-browser/.env
             mode: "0600"
@@ -156,6 +166,12 @@
           ansible.builtin.command:
             cmd: docker compose up --no-build --wait --wait-timeout 60
             chdir: /opt/assistant-browser
+          changed_when: false
+
+        - name: Verify sandboxed Chromium directly even if Compose returned early
+          ansible.builtin.command:
+            argv: [docker, exec, assistant-browser, timeout, 15s, python, -m, ao, health]
+          timeout: 25
           changed_when: false
 
         - name: Detect service start or replacement by running container ID
