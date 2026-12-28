@@ -19,12 +19,12 @@ hermes_model_name: qwen4-35b-a3b
 hermes_model_api_key: ""
 hermes_model_certificate: ""
 hermes_model_context_length: 65536
-hermes_model_reasoning_effort: high
+hermes_model_reasoning_effort: low
 hermes_model_stale_timeout: 300
 hermes_model_background_timeout: 600
 hermes_connect_attempts: 2
 
-hermes_fallback_model: deepseek/deepseek-v4.1-flash-1214
+hermes_fallback_model: z-ai/glm-4.7-flash
 hermes_openrouter_api_key: ""
 
 hermes_managed_config:
@@ -51,12 +51,19 @@ hermes_managed_config:
     api_max_retries: 1
   delegation:
     max_concurrent_children: 1
+  compression:
+    enabled: true
+    threshold: 0.65
+    target_ratio: 0.20
   auxiliary:
     vision:
       provider: private-model
       model: "{{ hermes_model_name }}"
       timeout: "{{ hermes_model_background_timeout }}"
     compression:
+      provider: openrouter
+      model: "{{ hermes_fallback_model }}"
+      reasoning_effort: none
       timeout: "{{ hermes_model_background_timeout }}"
       no_progress_timeout: "{{ hermes_model_stale_timeout }}"
     background_review:

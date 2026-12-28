@@ -4,7 +4,15 @@ Hermes runs on the homelab and is reachable only from the tailnet. It uses a
 private language model first, and a cloud model through OpenRouter when the
 private one is unavailable. It returns to the private model by itself.
 
-While the cloud model is in use, the current conversation is sent to OpenRouter.
+Qwen uses low reasoning effort by default. Hermes sends conversation history
+to OpenRouter for compression even when Qwen is available. Compression requests
+disable reasoning and use the same model as chat fallback (GLM 4.7 Flash by
+default). Both paths can incur charges. Changing `hermes_fallback_model`
+changes both routes.
+
+The configured compression threshold is 65%, with a 20% target ratio. Hermes
+applies a minimum trigger for small contexts. With the current 65,536-token
+window, the effective trigger can still be 55,705 tokens (85%).
 
 ## Settings
 
