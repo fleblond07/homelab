@@ -15,6 +15,18 @@
           - vault_assistant_browser_providers | length > 0
       no_log: true
 
+    - name: Require credentials for the fixed cart reader
+      when: assistant_browser_cart_reader_enabled | bool
+      vars:
+        assistant_browser_provider: coursesu
+      ansible.builtin.assert:
+        that:
+          - vault_assistant_browser_providers[assistant_browser_provider].username is string
+          - vault_assistant_browser_providers[assistant_browser_provider].username | trim | length > 0
+          - vault_assistant_browser_providers[assistant_browser_provider].password is string
+          - vault_assistant_browser_providers[assistant_browser_provider].password | length > 0
+      no_log: true
+
     - name: Create private application directories
       ansible.builtin.file:
         path: "{{ item }}"
@@ -26,6 +38,15 @@
         - /opt/assistant-browser
         - /opt/assistant-browser/build
         - /opt/assistant-browser/build/ao
+
+    - name: Inherit the gateway group on the fixed cart socket
+      when: assistant_browser_cart_reader_enabled | bool
+      ansible.builtin.file:
+        path: /opt/assistant-browser/reader
+        state: directory
+        owner: "1000"
+        group: "{{ hermes_uid | default('10000') }}"
+        mode: "2750"
 
     - name: Restrict the credential directory to the runtime group
       ansible.builtin.file:
@@ -62,6 +83,7 @@
         that:
           - "'__main__.py' in assistant_browser_modules"
           - "'cli.py' in assistant_browser_modules"
+          - "not (assistant_browser_cart_reader_enabled | bool) or 'reader.py' in assistant_browser_modules"
 
     - name: Identify obsolete staged modules
       ansible.builtin.find:
@@ -91,6 +113,13 @@
         dest: /opt/assistant-browser/compose.yaml
         mode: "0600"
 
+    - name: Install optional reader overlay
+      ansible.builtin.copy:
+        src: reader.yaml
+        dest: /opt/assistant-browser/reader.yaml
+        mode: "0600"
+      when: assistant_browser_cart_reader_enabled | bool
+
     - name: Reconcile the content-addressed browser image and service
       when: not ansible_check_mode
       vars:
@@ -100,7 +129,9 @@
       block:
         - name: Record the revision of the staged build inputs
           ansible.builtin.copy:
-            content: "BROWSER_REVISION={{ assistant_browser_revision }}\n"
+            content: |
+              BROWSER_REVISION={{ assistant_browser_revision }}
+              COMPOSE_FILE=compose.yaml{{ ':reader.yaml' if assistant_browser_cart_reader_enabled | bool else '' }}
             dest: /opt/assistant-browser/.env
             mode: "0600"
 

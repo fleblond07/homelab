@@ -15,6 +15,7 @@ class BrowserTest(unittest.TestCase):
         self.assertNotIn('network_mode', service)
         self.assertEqual(service['user'], '1000:1000')
         self.assertEqual(service['volumes'], ['./profile:/home/pwuser/.local/share/ao', './secrets:/run/ao:ro'])
+        self.assertNotIn('command', service)
         self.assertEqual(service['cap_drop'], ['ALL'])
         defaults = yaml.safe_load((ROLE / 'defaults/main.yml').read_text())
         self.assertIs(defaults['assistant_browser_enabled'], False)
@@ -28,9 +29,25 @@ class BrowserTest(unittest.TestCase):
         self.assertNotIn('.stderr', tasks)
         self.assertIn('--wait-timeout', tasks)
         self.assertIn('checksum', tasks)
-        self.assertNotIn('coursesu', tasks)
+        self.assertNotIn('coursesu.py', tasks)
         block = yaml.safe_load(tasks)[0]['block']
         secret = next(t for t in block if t.get('ansible.builtin.copy', {}).get('dest', '').endswith('/providers.json'))
         self.assertTrue(secret['no_log'])
         self.assertFalse(secret['diff'])
         self.assertEqual(secret['ansible.builtin.copy']['mode'], '0400')
+
+    def test_reader_opt_in(self):
+        defaults = yaml.safe_load((ROLE / 'defaults/main.yml').read_text())
+        self.assertFalse(defaults['assistant_browser_cart_reader_enabled'])
+        reader = yaml.safe_load((ROLE / 'files/reader.yaml').read_text())['services']['browser']
+        self.assertEqual(reader['command'], ['python', '-m', 'ao.reader'])
+        self.assertEqual(reader['volumes'], ['./reader:/run/cart-reader'])
+
+    def test_gateway_opt_in(self):
+        hermes = ROLE.parent / 'hermes'
+        self.assertFalse(yaml.safe_load((hermes / 'defaults/main.yml').read_text())['hermes_cart_reader_enabled'])
+        template = (hermes / 'templates/compose.yml.j2').read_text()
+        self.assertIn('if hermes_cart_reader_enabled', template)
+        self.assertIn('/opt/assistant-browser/reader:/run/cart-reader:ro', template)
+        self.assertNotIn('/opt/assistant-browser/secrets', template)
+        self.assertNotIn('docker.sock', template)

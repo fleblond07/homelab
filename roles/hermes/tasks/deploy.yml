@@ -115,6 +115,30 @@
     group: root
     mode: "0644"
 
+- name: Inspect the reader before exposing it to the gateway
+  ansible.builtin.stat:
+    path: /opt/assistant-browser/reader/cart.sock
+  register: hermes_reader_socket
+  when: hermes_cart_reader_enabled | bool
+
+- name: Require the dedicated reader socket before restarting the gateway
+  ansible.builtin.assert:
+    that:
+      - hermes_reader_socket.stat.issock | default(false)
+      - hermes_reader_socket.stat.uid == 1000
+      - hermes_reader_socket.stat.gid == hermes_uid | int
+      - hermes_reader_socket.stat.mode == '0660'
+  when: hermes_cart_reader_enabled | bool and not ansible_check_mode
+
+- name: Install the fixed read-only cart client when requested
+  ansible.builtin.copy:
+    src: cart_reader.py
+    dest: "{{ hermes_config_dir }}/managed/cart_reader.py"
+    owner: root
+    group: "{{ hermes_uid }}"
+    mode: "0640"
+  when: hermes_cart_reader_enabled | bool
+
 - name: Install Hermes Compose file
   ansible.builtin.template:
     src: compose.yml.j2

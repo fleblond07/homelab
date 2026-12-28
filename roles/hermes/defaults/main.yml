@@ -1,5 +1,6 @@
 ---
 hermes_enabled: false
+hermes_cart_reader_enabled: false
 hermes_image: nousresearch/hermes-agent:v1.0.8@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
 hermes_tailscale_image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
 hermes_storage_root: /srv/homelab

@@ -4,3 +4,6 @@ repos:
     rev: v26.11.1
     hooks:
       - id: ansible-lint
+        # Bundle the required collections so lint does not depend on Galaxy uptime.
+        additional_dependencies: [ansible==15.1.0, ansible-core==2.22.1]
+        args: [--offline]
