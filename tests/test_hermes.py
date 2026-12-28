@@ -103,7 +103,7 @@ class Hermes(unittest.TestCase):
 
     def test_openrouter_is_the_only_fallback_and_may_not_keep_data(self):
         (fallback,) = self.managed["fallback_providers"]
-        self.assertEqual((fallback["provider"], fallback["model"]), ("openrouter", "z-ai/glm-4.7-flash"))
+        self.assertEqual((fallback["provider"], fallback["model"]), ("openrouter", "z-ai/glm-5.3-flash"))
         self.assertEqual(self.env[fallback["key_env"]], "CLOUD-SECRET")
         self.assertEqual(self.managed["provider_routing"]["data_collection"], "deny")
 

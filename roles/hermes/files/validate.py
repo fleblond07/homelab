@@ -44,7 +44,12 @@ def ask(http, model, text, **options):
 def check(name, run):
     try:
         passed, detail = run()
-    except (httpx.HTTPError, OSError, KeyError, ValueError, subprocess.SubprocessError) as error:
+    except httpx.HTTPStatusError as error:
+        passed, detail = False, f"HTTP {error.response.status_code}"
+        # Provider errors can echo secrets. Only surface known policy failures.
+        if "Provider ZDR not verified" in error.response.text:
+            detail += " (provider excluded by zero data retention policy)"
+    except (httpx.HTTPError, OSError, KeyError, IndexError, ValueError, subprocess.SubprocessError) as error:
         passed, detail = False, type(error).__name__
     if not passed:
         failed.append(name)
@@ -72,6 +77,7 @@ def streaming():
 def tool_call(route, model):
     with client(route) as http:
         response = ask(http, model, "What is the weather in Paris? Use the tool.", tools=[TOOL])
+        response.raise_for_status()
         calls = response.json()["choices"][0]["message"].get("tool_calls") or []
         names = [call["function"]["name"] for call in calls if json.loads(call["function"]["arguments"]).get("city")]
         return names == ["get_weather"], f"HTTP {response.status_code}, tools called: {names}"

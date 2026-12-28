@@ -6,7 +6,7 @@ private one is unavailable. It returns to the private model by itself.
 
 Qwen uses low reasoning effort by default. Hermes sends conversation history
 to OpenRouter for compression even when Qwen is available. Compression requests
-disable reasoning and use the same model as chat fallback (GLM 4.7 Flash by
+disable reasoning and use the same model as chat fallback (GLM 5.3 Flash by
 default). Both paths can incur charges. Changing `hermes_fallback_model`
 changes both routes.
 
