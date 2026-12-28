@@ -1,5 +1,14 @@
 # Headless assistant tools
 
+The browser alone uses [Playwright v1.66.1 seccomp](https://raw.githubusercontent.com/microsoft/playwright/v1.66.1/utils/docker/seccomp_profile.json)
+(upstream SHA-256 `cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849`).
+The only policy change is removing the `CAP_SYS_CHROOT` condition from the `chroot` rule:
+Chromium needs the syscall inside its user namespace. Kernel permission checks still apply.
+This replaces Docker's default filter, allowing namespace operations; do not reuse it for unrelated services.
+Review the entire profile when updating Playwright or Docker. The policy checksum label makes Compose
+recreate the browser on policy changes without rebuilding the image. After startup Ansible also runs
+a bounded sandbox launch probe; failure stops deployment but does not roll back the service.
+
 Standalone opt-in role; no playbook application without approval. Use Docker Engine 25+ and Compose 2.20.2+ with a functional non-root Chromium sandbox. Configure `assistant_browser_enabled: true` and `assistant_browser_source` as an absolute reviewed controller checkout. Only Dockerfile, .dockerignore and ao/*.py are staged. All registered modules must be trusted.
 
 In the existing encrypted inventory Vault, define `vault_assistant_browser_providers` as a mapping keyed by provider ID, each containing nonempty string fields `username` and `password`. Use the Vault editor, never CLI arguments, plaintext inventory, Git or chat. No live credentials are bundled. On the host, Ansible writes a decrypted 0400 UID 1000 JSON file in a restricted directory mounted read-only. Exclude secrets and the persistent browser profiles from ordinary backups. Rotate secrets through Vault and reapply with approval. Revoke the old session and clear its profile before switching accounts.
