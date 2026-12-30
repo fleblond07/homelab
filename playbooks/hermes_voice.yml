@@ -1,0 +1,7 @@
+---
+- name: Provision offline speech preview on an existing Docker host
+  hosts: homelab
+  become: true
+  roles:
+    - role: hermes_voice
+      tags: [hermes_voice]
