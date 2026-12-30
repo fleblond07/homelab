@@ -1,0 +1,98 @@
+---
+- name: Configure the optional speech preview
+  when: hermes_voice_enabled | bool
+  block:
+    - name: Require an absolute controller source directory
+      ansible.builtin.assert:
+        that: hermes_voice_source is abs
+
+    - name: Resolve the operator primary group
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ hermes_voice_operator }}"
+
+    - name: Create restricted voice directories
+      ansible.builtin.file:
+        path: "/opt/hermes-voice{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ ansible_facts.getent_passwd[hermes_voice_operator][2] }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: "", owner: root, mode: "0710"}
+        - {path: /build, owner: root, mode: "0700"}
+        - {path: /socket, owner: "10001", mode: "2710"}
+
+    - name: Stage only speech server build inputs
+      ansible.builtin.copy:
+        src: "{{ hermes_voice_source }}/{{ item }}"
+        dest: "/opt/hermes-voice/build/{{ item }}"
+        mode: "0644"
+      loop: [Dockerfile, .dockerignore, server.txt, pilot.py, transport.py]
+      register: hermes_voice_inputs
+
+    - name: Install isolated Compose service
+      ansible.builtin.copy:
+        src: compose.yaml
+        dest: /opt/hermes-voice/compose.yaml
+        mode: "0600"
+
+    - name: Reconcile speech preview
+      when: not ansible_check_mode
+      vars:
+        hermes_voice_revision: "{{ hermes_voice_inputs.results | map(attribute='checksum') | join | hash('sha256') }}"
+      block:
+        - name: Look up exact local speech image
+          ansible.builtin.command:
+            argv: [docker, image, ls, --quiet, "homelab-voice:{{ hermes_voice_revision }}"]
+          register: hermes_voice_image
+          changed_when: false
+
+        - name: Build missing speech image with verified models
+          ansible.builtin.command:
+            argv: [docker, build, --tag, "homelab-voice:{{ hermes_voice_revision }}", /opt/hermes-voice/build]
+          when: not hermes_voice_image.stdout
+          changed_when: true
+
+        - name: Select the built image
+          ansible.builtin.copy:
+            content: "VOICE_REVISION={{ hermes_voice_revision }}\n"
+            dest: /opt/hermes-voice/.env
+            mode: "0600"
+
+        - name: Read current speech container ID
+          ansible.builtin.command:
+            cmd: docker compose ps --quiet --status running speech
+            chdir: /opt/hermes-voice
+          register: hermes_voice_before
+          changed_when: false
+
+        - name: Start speech preview
+          ansible.builtin.command:
+            cmd: docker compose up --no-build --wait --wait-timeout 120
+            chdir: /opt/hermes-voice
+          changed_when: false
+
+        - name: Detect service start or replacement
+          ansible.builtin.command:
+            cmd: docker compose ps --quiet --status running speech
+            chdir: /opt/hermes-voice
+          register: hermes_voice_after
+          changed_when: hermes_voice_before.stdout != hermes_voice_after.stdout
+          failed_when: hermes_voice_after.rc != 0 or not hermes_voice_after.stdout
+
+        - name: Confirm model service responds as the SSH operator
+          become: true
+          become_user: "{{ hermes_voice_operator }}"
+          ansible.builtin.command:
+            argv:
+              - python3
+              - -c
+              - >-
+                import socket, sys;
+                s = socket.socket(socket.AF_UNIX);
+                s.settimeout(10);
+                s.connect('/opt/hermes-voice/socket/preview.sock');
+                s.sendall(b'health\n');
+                sys.exit(s.recv(16) != b'ready')
+          changed_when: false

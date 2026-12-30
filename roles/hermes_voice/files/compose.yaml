@@ -1,0 +1,25 @@
+---
+name: homelab-voice
+services:
+  speech:
+    image: "homelab-voice:${VOICE_REVISION:?missing build revision}"
+    pull_policy: never
+    network_mode: none
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    read_only: true
+    restart: unless-stopped
+    cpus: 2.0
+    mem_limit: 3g
+    pids_limit: 128
+    tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid,nodev"]
+    volumes: ["./socket:/run/voice"]
+    healthcheck:
+      test: ["CMD", "python", "transport.py", "health"]
+      timeout: 10s
+      interval: 30s
+      start_period: 60s
+      start_interval: 5s
+      retries: 3
