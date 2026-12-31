@@ -1,3 +1,4 @@
 secrets/*
 .ansible-lint
 __pycache__/
+/inventories/production/group_vars/all/hermes_machine.local.yml

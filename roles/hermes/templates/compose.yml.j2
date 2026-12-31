@@ -5,6 +5,10 @@ services:
     image: {{ hermes_image | to_json }}
     container_name: homelab-hermes
     restart: unless-stopped
+{% if hermes_remote_machine | default({}) %}
+    extra_hosts:
+      {{ hermes_remote_machine.hostname | to_json }}: {{ hermes_remote_machine.ip | to_json }}
+{% endif %}
     command: ["gateway", "run"]
     environment:
       HERMES_UID: {{ hermes_uid | string | to_json }}
