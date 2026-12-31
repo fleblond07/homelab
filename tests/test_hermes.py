@@ -7,6 +7,8 @@ from pathlib import Path
 
 import yaml
 
+from roles.hermes.files.gaming_peer import reconcile
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SETTINGS = {
@@ -155,6 +157,43 @@ class Hermes(unittest.TestCase):
             compose, *_ = render(**SETTINGS | {name: "changed"})
             hashes.add(compose["services"]["hermes"]["labels"][label])
         self.assertEqual(len(hashes), 4)
+
+    def test_remote_machine_only_opens_web_access_by_default(self):
+        machine = {"hostname": "gaming.example.ts.net", "ip": "100.64.1.2"}
+        compose, config, firewall = render(**SETTINGS, hermes_remote_machine=machine)
+        self.assertEqual(compose["services"]["hermes"]["extra_hosts"], {machine["hostname"]: machine["ip"]})
+        self.assertIn("-s 10.93.0.10 -d 100.64.1.2 -p tcp --dport 443 -j RETURN", firewall)
+        self.assertNotIn("9443", firewall)
+        self.assertEqual(config["serve"], self.serve)
+        self.assertEqual(config["env"], self.env)
+
+    def test_peer_access_preserves_webui_and_isolates_keys(self):
+        keys = {"gaming": "a" * 64, "homelab": "b" * 64}
+        compose, config, firewall = render(
+            **SETTINGS, hermes_remote_machine={"hostname": "gaming.example.ts.net", "ip": "100.64.1.2"},
+            hermes_peer_enabled=True, hermes_peer_keys=keys,
+        )
+        self.assertEqual(config["env"]["API_SERVER_KEY"], keys["homelab"])
+        self.assertEqual(config["env"]["HERMES_PEER_GAMING_KEY"], keys["gaming"])
+        for key in keys.values():
+            self.assertNotIn(key, str((compose, config["serve"], config["managed"])))
+        self.assertEqual(config["serve"]["TCP"], {"443": {"HTTPS": True}, "9443": {"HTTPS": True}})
+        route = config["serve"]["Web"]["${TS_CERT_DOMAIN}:9443"]["Handlers"]["/"]
+        self.assertEqual(route["Proxy"], "http://10.93.0.10:8377")
+        rule = "-s 10.93.0.10 -d 100.64.1.2 -p tcp --dport 9443 -j RETURN"
+        self.assertLess(firewall.index(rule), firewall.index("-d 100.64.0.0/10 -j DROP"))
+
+    def test_peer_registry_preserves_manual_entries_and_converges(self):
+        url = "https://gaming.example.ts.net:9443"
+        doc = {"bot_peers": {"other": {"url": "https://other.example.ts.net"}}}
+        self.assertTrue(reconcile(doc, url))
+        self.assertFalse(reconcile(doc, url))
+        self.assertTrue(reconcile(doc, ""))
+        self.assertEqual(list(doc["bot_peers"]), ["other"])
+        doc["bot_peers"]["gaming"] = {"url": "https://manual.example.ts.net"}
+        self.assertFalse(reconcile(doc, ""))
+        with self.assertRaises(ValueError):
+            reconcile(doc, url)
 
     def test_firewall_opens_one_lan_endpoint_for_hermes_before_blocking_the_lan(self):
         rules = [line.strip() for line in self.firewall.splitlines() if "-A HOMELAB-CONTAINER-EGRESS" in line]

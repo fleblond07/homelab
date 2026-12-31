@@ -1,4 +1,14 @@
 ---
+- name: Require independent keys for the two peer endpoints
+  ansible.builtin.assert:
+    that:
+      - hermes_remote_machine.hostname | length > 0
+      - hermes_peer_keys.gaming is match('^[a-f0-9]{64}$')
+      - hermes_peer_keys.homelab is match('^[a-f0-9]{64}$')
+      - hermes_peer_keys.gaming != hermes_peer_keys.homelab
+  when: hermes_peer_enabled | bool
+  no_log: true
+
 - name: Validate Hermes model settings
   ansible.builtin.assert:
     that:
@@ -163,6 +173,24 @@
       - "{{ hermes_wait_timeout }}"
   register: hermes_compose_up
   changed_when: hermes_compose_up.stderr is search('Created|Recreated|Started')
+  when: not ansible_check_mode
+
+# Bot discovery reads the user document directly, without the managed overlay.
+- name: Reconcile the Gaming peer in the Hermes profile registry
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -i
+      - --user
+      - "{{ hermes_uid }}"
+      - homelab-hermes
+      - python
+      - "-"
+      - "{{ 'https://' ~ hermes_remote_machine.hostname ~ ':9443' if hermes_peer_enabled | bool else '' }}"
+    stdin: "{{ lookup('ansible.builtin.file', 'gaming_peer.py') }}"
+  register: hermes_peer_registration
+  changed_when: "'updated' in hermes_peer_registration.stdout_lines"
   when: not ansible_check_mode
 
 - name: Read the enrolled Hermes hostname

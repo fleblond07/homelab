@@ -16,8 +16,7 @@ window, the effective trigger can still be 55,705 tokens (85%).
 
 ## Settings
 
-Everything specific to this installation lives in Vault, including addresses and
-the certificate:
+Store deployment settings, including addresses and the certificate, in Vault.
 
 ```sh
 ansible-vault edit inventories/production/group_vars/all/vault.yml
@@ -60,6 +59,41 @@ sudo docker restart homelab-hermes
 
 In the phone app, choose the self-hosted server, then Direct, and enter the
 address shown at the end of the deployment, without a port.
+
+## Optional gaming PC connection
+
+Set `hermes_remote_machine` in Vault or in the ignored controller-local file
+`inventories/production/group_vars/all/hermes_machine.local.yml`. Deploy from
+a controller that has these settings. A checkout without them defaults to
+no remote access.
+
+```yaml
+hermes_remote_machine:
+  hostname: gaming.example.ts.net
+  ip: 100.64.1.2
+```
+
+This maps the Tailscale name inside Hermes and allows TCP 443 from that
+container to the specified address. Add the PC's HTTPS URL and session
+token under Machines in the WebUI.
+
+For direct messages with the browser closed, also set `hermes_peer_enabled: true`
+and supply `hermes_peer_keys` in Vault. Use two different 64-character lowercase
+hex keys. The `gaming` key must match Jarvis's profile API_SERVER_KEY on the PC.
+The `homelab` key authenticates to the homelab API and must match the PC's
+HERMES_PEER_HOMELAB_KEY. These grant API access. Keep them separate from the
+WebUI token and out of Git in plaintext.
+
+On the PC enable profile multiplexing, bind the gateway API to loopback
+on port 8377, and use Tailscale Serve on HTTPS 9443 for that listener.
+Register the homelab's Tailscale HTTPS URL on 9443 as peer `homelab`.
+After deployment, check `hermes peer list` on both machines. Address Jarvis
+as `gaming/jarvis`. The WebUI mention `jarvis@gaming` uses the browser relay.
+
+To disable direct messaging, set `hermes_peer_enabled: false` and redeploy.
+This removes the managed peer, API credentials, 9443 route and firewall
+exception on the homelab. Disable the PC listener separately with
+`sudo tailscale serve --https=9443 off` if no other peer uses it.
 
 ## Troubleshooting
 
